@@ -8,10 +8,13 @@ CSV file.
 
 **Web app:** https://elash131.github.io/serverless-orders/
 
+![Architecture](architecture/architecture.png)
+
 | Path | Contents |
 |---|---|
 | `backend/` | Code of the seven Lambda functions |
 | `docs/` | The web app (HTML, CSS, JavaScript), hosted on GitHub Pages |
+| `architecture/` | The architecture diagram |
 | `deploy.py` | Sets up or updates the whole system in an AWS account, main or backup |
 | `scripts/check.py` | Tests the whole system on the real account and cleans up after itself |
 
