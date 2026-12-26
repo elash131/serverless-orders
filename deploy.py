@@ -21,6 +21,7 @@ import time
 import zipfile
 
 import boto3
+from botocore.exceptions import ClientError
 
 REGION = "us-east-1"
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +29,7 @@ TABLE, GSI = "orders", "business_id-creation_date-index"
 TOPIC = "DeletedOrdersNotifications"
 IMPORT_QUEUE, IMPORT_DLQ = "OrdersImportQueue", "OrdersImportDLQ"
 APP_CLIENT = "orders-web-app"
+VERIFICATION_SUBJECT = "Your Order Management verification code"
 API, AUTHORIZER, STAGE = "OrdersAPI", "CognitoOrdersAuthorizer", "prod"
 LAYER = "fpdf2-layer"
 LAYER_PACKAGES = ["fpdf2==2.9.0", "uharfbuzz==0.57.0"]
@@ -150,8 +152,41 @@ def ensure_user_pool(api):
             ExplicitAuthFlows=["ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH",
                                "ALLOW_REFRESH_TOKEN_AUTH"],
             PreventUserExistenceErrors="ENABLED")["UserPoolClient"]["ClientId"]
+    ensure_verification_email(idp, pool_id)
     pool_arn = idp.describe_user_pool(UserPoolId=pool_id)["UserPool"]["Arn"]
     return pool_arn, client_id
+
+
+def pool_settings(idp, pool_id):
+    """Every setting of the pool that an update can change, except the verification email text."""
+    pool = idp.describe_user_pool(UserPoolId=pool_id)["UserPool"]
+    fields = idp.meta.service_model.operation_model("UpdateUserPool").input_shape.members
+    settings = {name: pool[name] for name in fields if name in pool}
+    # The same text also appears in these two older fields
+    settings.pop("EmailVerificationMessage", None)
+    settings.pop("EmailVerificationSubject", None)
+    # Replaced by TemporaryPasswordValidityDays in the password policy; Cognito refuses both
+    settings.get("AdminCreateUserConfig", {}).pop("UnusedAccountValidityDays", None)
+    template = settings.pop("VerificationMessageTemplate", {})
+    return settings, template
+
+
+def ensure_verification_email(idp, pool_id):
+    """An update resets every setting that is not sent, so the current settings are sent back too."""
+    with open(os.path.join(ROOT, "emails", "verification.html"), encoding="utf-8") as file:
+        wanted = {"EmailSubject": VERIFICATION_SUBJECT, "EmailMessage": file.read().strip(),
+                  "DefaultEmailOption": "CONFIRM_WITH_CODE"}
+    before, template = pool_settings(idp, pool_id)
+    if all(template.get(key) == value for key, value in wanted.items()):
+        return say("Verification email: exists")
+    try:
+        idp.update_user_pool(
+            UserPoolId=pool_id, VerificationMessageTemplate={**template, **wanted}, **before)
+    except ClientError as err:  # only the look of the email, so the deployment goes on
+        return say(f"Verification email: NOT updated. {err}")
+    after, _ = pool_settings(idp, pool_id)
+    changed = [name for name in {**before, **after} if before.get(name) != after.get(name)]
+    say("Verification email: updated" + (f". CHECK these pool settings: {changed}" if changed else ""))
 
 
 def ensure_layer():
