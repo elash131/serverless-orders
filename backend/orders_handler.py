@@ -11,6 +11,7 @@ dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table("orders")
 GSI_NAME = "business_id-creation_date-index"
 CURRENCIES = ("ILS", "USD", "EUR")  # the first one is the default
+MAX_PRICE = 10 ** 12
 
 CORS_HEADERS = {
     "Content-Type": "application/json",
@@ -46,10 +47,24 @@ def get_authenticated_user(event):
     return business_id, business_email
 
 
+def parse_body(event):
+    """Return the JSON object from the request, or None if it is not one."""
+    try:
+        body = json.loads(event.get("body") or "{}")
+    except json.JSONDecodeError:
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def parse_text(raw_text):
+    return raw_text.strip() if isinstance(raw_text, str) else ""
+
+
 def parse_price(raw_price):
     try:
         price = Decimal(str(raw_price))
-        if price < 0:
+        # Infinity, or more digits than DynamoDB can store, is not a price
+        if not price.is_finite() or not 0 <= price <= MAX_PRICE or price.as_tuple().exponent < -20:
             return None
         return price
     except (InvalidOperation, TypeError, ValueError):
@@ -62,13 +77,12 @@ def parse_currency(raw_currency):
 
 
 def create_order(event, business_id, business_email):
-    try:
-        body = json.loads(event.get("body") or "{}")
-    except json.JSONDecodeError:
+    body = parse_body(event)
+    if body is None:
         return build_response(400, {"error": "Invalid JSON body"})
 
-    customer_name = (body.get("customer_name") or "").strip()
-    product_description = (body.get("product_description") or "").strip()
+    customer_name = parse_text(body.get("customer_name"))
+    product_description = parse_text(body.get("product_description"))
     price = parse_price(body.get("price"))
 
     if not customer_name or not product_description or price is None:
@@ -141,25 +155,24 @@ def get_order(order_id, business_id):
 
 
 def update_order(event, order_id, business_id):
-    try:
-        body = json.loads(event.get("body") or "{}")
-    except json.JSONDecodeError:
+    body = parse_body(event)
+    if body is None:
         return build_response(400, {"error": "Invalid JSON body"})
 
     update_parts = []
     expr_values = {":bid": business_id}
 
     if "customer_name" in body:
-        customer_name = (body.get("customer_name") or "").strip()
+        customer_name = parse_text(body.get("customer_name"))
         if not customer_name:
-            return build_response(400, {"error": "customer_name cannot be empty"})
+            return build_response(400, {"error": "customer_name must be non-empty text"})
         update_parts.append("customer_name = :cn")
         expr_values[":cn"] = customer_name
 
     if "product_description" in body:
-        product_description = (body.get("product_description") or "").strip()
+        product_description = parse_text(body.get("product_description"))
         if not product_description:
-            return build_response(400, {"error": "product_description cannot be empty"})
+            return build_response(400, {"error": "product_description must be non-empty text"})
         update_parts.append("product_description = :pd")
         expr_values[":pd"] = product_description
 

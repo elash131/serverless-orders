@@ -11,6 +11,7 @@ import boto3
 sqs = boto3.client("sqs")
 IMPORT_QUEUE_URL = os.environ["IMPORT_QUEUE_URL"]
 MAX_ROWS = 200
+MAX_PRICE = 10 ** 12
 
 FIELDS = ("customer_name", "product_description", "price")
 CURRENCIES = ("ILS", "USD", "EUR")  # an optional column; the first one is the default
@@ -58,8 +59,11 @@ def valid_order(row):
         price = Decimal(row.get("price", ""))
     except InvalidOperation:
         return False
+    # Infinity, or more digits than DynamoDB can store, is not a price
+    if not price.is_finite() or not 0 <= price <= MAX_PRICE or price.as_tuple().exponent < -20:
+        return False
     return bool(row.get("customer_name") and row.get("product_description")
-                and price.is_finite() and price >= 0 and currency_of(row) in CURRENCIES)
+                and currency_of(row) in CURRENCIES)
 
 
 def lambda_handler(event, context):

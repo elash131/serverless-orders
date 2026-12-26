@@ -242,6 +242,14 @@ def check_api(base, a, b, bucket):
     check("Incomplete order is refused", status == 400, str(status))
     status, body = call("PUT", url, a["token"], {"currency": "XXX"})
     check("Unknown currency is refused", status == 400, str(status))
+    wrong = [{**payload, "customer_name": 5}, {**payload, "product_description": ["x"]},
+             {**payload, "price": "Infinity"}, {**payload, "price": "1e200"}, [], "text"]
+    codes = [call("POST", orders_url, a["token"], item)[0] for item in wrong]
+    check("Create refuses values of the wrong type", set(codes) == {400}, str(codes))
+    codes = [call("PUT", url, a["token"], item)[0] for item in wrong]
+    check("Update refuses values of the wrong type", set(codes) == {400}, str(codes))
+    codes = [call("POST", f"{base}/orders/import", a["token"], item)[0] for item in ([], {"csv": 5}, {"csv": ""})]
+    check("Import refuses a request without a file", set(codes) == {400}, str(codes))
 
     answers = [call("GET", url, b["token"]), call("PUT", url, b["token"], {"price": 1}),
                call("DELETE", url, b["token"])]
