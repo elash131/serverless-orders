@@ -10,6 +10,8 @@ s3 = boto3.client("s3")
 BUCKET_NAME = os.environ["BUCKET_NAME"]
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 LINK_SECONDS = 900
+# Colors of the web app
+PETROL, YELLOW, INK, WHITE = (11, 60, 73), (245, 181, 27), (20, 38, 44), (255, 255, 255)
 
 CORS_HEADERS = {
     "Content-Type": "application/json",
@@ -101,24 +103,33 @@ def build_pdf_bytes(business_email, deleted_orders, generated_at):
     value_width = pdf.epw - label_width
 
     def row(label, value, bold=False, fill=False):
+        pdf.set_text_color(WHITE if fill else INK)
         pdf.set_font("DejaVu", "B", 10)
         pdf.cell(label_width, 7, label, fill=fill)
         pdf.set_font("DejaVu", "B" if bold else "", 10)
         pdf.multi_cell(value_width, 7, value, align="L", fill=fill, new_x="LMARGIN", new_y="NEXT")
 
-    pdf.set_font("DejaVu", "B", 18)
-    pdf.cell(0, 12, "Deleted Orders Report", align="C", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(2)
+    pdf.set_fill_color(PETROL)
+    pdf.rect(0, 0, pdf.w, 36, style="F")
+    pdf.set_fill_color(YELLOW)
+    pdf.rect(0, 36, pdf.w, 2.5, style="F")
+    pdf.set_text_color(WHITE)
+    pdf.set_font("DejaVu", "B", 10)
+    pdf.cell(0, 5, "Order Management", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("DejaVu", "B", 24)
+    pdf.cell(0, 15, "Deleted orders report", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_y(46)
     row("Business", business_email)
     row("Generated", format_date(generated_at))
     row("Orders", str(len(deleted_orders)))
     pdf.ln(4)
 
     if not deleted_orders:
+        pdf.set_text_color(INK)
         pdf.set_font("DejaVu", "", 12)
         pdf.cell(0, 10, "No deleted orders were found.", new_x="LMARGIN", new_y="NEXT")
 
-    pdf.set_fill_color(232, 238, 247)
+    pdf.set_fill_color(PETROL)
     for order in deleted_orders:
         if pdf.will_page_break(50):
             pdf.add_page()
