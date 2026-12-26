@@ -21,6 +21,7 @@ CSV file.
 | `postman/` | API tests for Postman. Enter an email and password of a site user in the Variables tab, then run the folder "Tests" |
 | `demo/bakery-orders-120.csv` | 120 sample orders for trying the CSV import |
 | `submission/` | The submission document (Word), without ID numbers |
+| `presentation/` | The slides, with speaker notes in Hebrew |
 | `defense/` | What we did and why, for each section of the assignment (Word, in Hebrew) |
 
 ## Deploy
