@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=Heebo:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <header>
@@ -70,17 +70,20 @@
         <img class="wide" src="images/bakery.jpg" alt="Trays of fresh pastries on a bakery counter" loading="lazy">
         <div class="block">
           <h2>One list for all your orders</h2>
-          <p>Customer, product, price and date in one table. Open an order by its ID, edit it, or sort the list by date.</p>
+          <p>See who ordered, what they want, how much it costs and when it came in. If a customer changes their mind, fix the order in a few clicks.</p>
+          <p>Every business has its own list, and nobody else can see yours.</p>
         </div>
         <div class="block yellow">
-          <h2>Bring a whole file</h2>
-          <p>Upload a CSV file with up to 200 orders. Lines with missing details are listed, so you can fix them.</p>
+          <h2>Add many orders at once</h2>
+          <p>Already keep your orders in an Excel list? Copy them into our sample file and add up to 200 orders in one go, with no retyping.</p>
+          <p>If a line is missing a detail, we tell you which one, so you can fix it.</p>
         </div>
         <img class="wide" src="images/packing.jpg" alt="A woman opens a cardboard box next to a tablet" loading="lazy">
         <img class="wide" src="images/flowers.jpg" alt="A wrapped bouquet and florist tools on a work table" loading="lazy">
         <div class="block grey">
-          <h2>Deleted orders leave a trace</h2>
-          <p>Subscribe to get an email when an order is deleted, and download a PDF report of the last 30 days.</p>
+          <h2>Deleted an order? You still have the details</h2>
+          <p>Turn on notifications and get an email with the full order whenever one is deleted.</p>
+          <p>You can also download a report of everything deleted in the last 30 days, ready to print.</p>
         </div>
       </section>
 
@@ -136,7 +139,7 @@
     <aside>
       <section>
         <h2>Import orders from a file</h2>
-        <p>CSV with the columns customer_name, product_description and price, up to 200 orders. <a id="import-sample" download="orders-sample.csv">Download a sample file</a></p>
+        <p>Fill in the sample file with up to 200 orders, save it as CSV and import it here. <a id="import-sample" download="orders-sample.csv">Download a sample file</a></p>
         <form id="import-form">
           <div class="file">
             <input id="import-file" name="file" type="file" accept=".csv,text/csv" required>
@@ -193,7 +196,7 @@
     <p class="error" role="alert"></p>
   </dialog>
 
-  <script src="config.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="config.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
