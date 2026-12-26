@@ -5,7 +5,6 @@
 
 Creates two temporary Cognito users and a few orders, tests the live API,
 and removes everything it created. It changes no existing data or settings.
-Output is in English because terminals do not display Hebrew well.
 """
 import hashlib
 import io
@@ -26,6 +25,8 @@ API_NAME = "OrdersAPI"
 TABLE = "orders"
 GSI = "business_id-creation_date-index"
 TOPIC_NAME = "DeletedOrdersNotifications"
+# Orders can be typed in Hebrew, so the check saves and reads back a Hebrew name
+HEBREW_NAME = "\u05d9\u05e9\u05e8\u05d0\u05dc"
 BACKEND = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend")
 FUNCTIONS = {
     "OrdersHandler": "orders_handler.py",
@@ -203,7 +204,7 @@ def check_api(base, a, b, bucket):
     status, _ = call("GET", orders_url)
     check("Request without login is refused", status == 401, str(status))
 
-    payload = {"customer_name": "ישראל ישראלי", "product_description": "עוגת שוקולד", "price": 120.5,
+    payload = {"customer_name": HEBREW_NAME, "product_description": "Chocolate cake", "price": 120.5,
                "business_id": b["sub"], "business_email": b["email"]}
     status, body = call("POST", orders_url, a["token"], payload)
     first = body.get("order", {})
@@ -217,7 +218,7 @@ def check_api(base, a, b, bucket):
     url = f"{orders_url}/{first['order_id']}"
 
     status, body = call("GET", url, a["token"])
-    check("Get one order", status == 200 and body.get("order", {}).get("customer_name") == "ישראל ישראלי",
+    check("Get one order", status == 200 and body.get("order", {}).get("customer_name") == HEBREW_NAME,
           f"{status} {body}")
     listed = []
     for _ in range(5):  # the index is updated a moment after the write
@@ -260,7 +261,7 @@ def check_api(base, a, b, bucket):
             break
         time.sleep(3)
     check("Backup file was created without a subscription",
-          a["sub"] in text and "ישראל ישראלי" in text, "no file after 4 minutes")
+          a["sub"] in text and HEBREW_NAME in text, "no file after 4 minutes")
     check("Notification Lambda ran for the delete", notification_logged(first["order_id"]),
           "no log line found")
 
@@ -271,7 +272,7 @@ def check_api(base, a, b, bucket):
 
 
 def check_import(base, a, b):
-    text = "שם הלקוח,תיאור המוצר,מחיר\nדנה,\"עוגה, גדולה\",50\nיוסי,עוגיות,abc\nרון,לחם,12.5\n"
+    text = "customer_name,product_description,price\nDana,\"Cake, large\",50\nYossi,Cookies,abc\nRon,Bread,12.5\n"
     status, body = call("POST", f"{base}/orders/import", a["token"], {"csv": text})
     ids = set(body.get("order_ids", []))
     check("Import a file (SQS)", status == 202 and len(ids) == 2, f"{status} {body}")
@@ -284,7 +285,7 @@ def check_import(base, a, b):
             break
         time.sleep(3)
     check("Imported orders were saved from the queue",
-          sorted(o["product_description"] for o in saved) == ["לחם", "עוגה, גדולה"], f"{len(saved)} saved")
+          sorted(o["product_description"] for o in saved) == ["Bread", "Cake, large"], f"{len(saved)} saved")
     check("Another business does not see the imported orders",
           call("GET", f"{base}/orders", b["token"])[1].get("count") == 0)
 

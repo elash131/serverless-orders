@@ -26,7 +26,7 @@ button:disabled { opacity: .55; cursor: wait; }
 :focus-visible { outline: 3px solid #7fb7cb; outline-offset: 1px; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
-th, td { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--muted); font-weight: 600; }
 td.text { min-width: 130px; overflow-wrap: anywhere; }
 td.actions { white-space: nowrap; }
@@ -39,5 +39,5 @@ dialog { border: 1px solid var(--line); border-radius: 10px; padding: 24px; widt
 dialog::backdrop { background: rgb(20 30 40 / .45); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 16px; }
 dt { color: var(--muted); }
-dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+dd { margin: 0; text-align: left; overflow-wrap: anywhere; white-space: pre-line; }
 #import-form input { display: block; width: 100%; margin-bottom: 12px; }

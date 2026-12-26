@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ניהול הזמנות</title>
+  <title>Order Management</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header>
-    <h1>ניהול הזמנות</h1>
+    <h1>Order Management</h1>
     <div id="user-bar" hidden>
-      <span id="user-email" dir="ltr"></span>
-      <button id="logout" class="quiet">התנתקות</button>
+      <span id="user-email"></span>
+      <button id="logout" class="quiet">Log out</button>
     </div>
   </header>
 
@@ -19,53 +19,53 @@
 
   <main id="auth" hidden>
     <form id="login-form" class="card">
-      <h2>התחברות</h2>
-      <label>דוא״ל <input name="email" type="email" dir="ltr" autocomplete="username" required></label>
-      <label>סיסמה <input name="password" type="password" dir="ltr" autocomplete="current-password" required></label>
-      <button>התחברות</button>
-      <button type="button" class="link" data-show="signup-form">עסק חדש? להרשמה</button>
+      <h2>Log in</h2>
+      <label>Email <input name="email" type="email" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button>Log in</button>
+      <button type="button" class="link" data-show="signup-form">New business? Sign up</button>
     </form>
 
     <form id="signup-form" class="card" hidden>
-      <h2>הרשמה</h2>
-      <label>דוא״ל <input name="email" type="email" dir="ltr" autocomplete="username" required></label>
-      <label>סיסמה <input name="password" type="password" dir="ltr" autocomplete="new-password" minlength="8" required></label>
-      <p class="hint">לפחות 8 תווים, עם אות גדולה, אות קטנה, ספרה וסימן מיוחד.</p>
-      <button>הרשמה</button>
-      <button type="button" class="link" data-show="login-form">כבר רשומים? להתחברות</button>
+      <h2>Sign up</h2>
+      <label>Email <input name="email" type="email" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <p class="hint">At least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol.</p>
+      <button>Sign up</button>
+      <button type="button" class="link" data-show="login-form">Already registered? Log in</button>
     </form>
 
     <form id="confirm-form" class="card" hidden>
-      <h2>אימות הדוא״ל</h2>
-      <p>שלחנו קוד אימות אל <span id="confirm-email" dir="ltr"></span>.</p>
-      <label>קוד אימות <input name="code" inputmode="numeric" dir="ltr" autocomplete="one-time-code" required></label>
-      <button>אימות</button>
-      <button type="button" class="link" id="resend">שליחת קוד חדש</button>
+      <h2>Verify your email</h2>
+      <p>We sent a verification code to <span id="confirm-email"></span>.</p>
+      <label>Verification code <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+      <button>Verify</button>
+      <button type="button" class="link" id="resend">Send a new code</button>
     </form>
   </main>
 
   <main id="app" hidden>
     <section class="card">
       <div class="bar">
-        <h2>ההזמנות שלי</h2>
-        <button id="new-order">הזמנה חדשה</button>
+        <h2>My orders</h2>
+        <button id="new-order">New order</button>
       </div>
       <div class="bar">
         <form id="find-form">
-          <input name="order_id" dir="ltr" placeholder="order_id" aria-label="מזהה הזמנה" required>
-          <button class="quiet">חיפוש לפי מזהה</button>
+          <input name="order_id" placeholder="Order ID" aria-label="Order ID" required>
+          <button class="quiet">Find by ID</button>
         </form>
-        <label class="inline">מיון
+        <label class="inline">Sort
           <select id="sort">
-            <option value="desc">מהחדשה לישנה</option>
-            <option value="asc">מהישנה לחדשה</option>
+            <option value="desc">Newest first</option>
+            <option value="asc">Oldest first</option>
           </select>
         </label>
       </div>
-      <p id="empty" hidden>עוד אין הזמנות. אפשר ליצור את הראשונה בכפתור ״הזמנה חדשה״.</p>
+      <p id="empty" hidden>No orders yet. Select “New order” to create the first one.</p>
       <div class="scroll">
         <table id="orders" hidden>
-          <thead><tr><th>לקוח</th><th>מוצר</th><th>מחיר</th><th>נוצרה</th><th>פעולות</th></tr></thead>
+          <thead><tr><th>Customer</th><th>Product</th><th>Price</th><th>Created</th><th>Actions</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -73,27 +73,27 @@
 
     <div class="columns">
       <section class="card">
-        <h2>התראות על מחיקה</h2>
-        <p id="notify-status">בודק...</p>
-        <button id="subscribe" hidden>הרשמה להתראות</button>
-        <button id="unsubscribe" class="quiet" hidden>ביטול ההרשמה</button>
-        <button id="notify-refresh" class="link">רענון המצב</button>
+        <h2>Delete notifications</h2>
+        <p id="notify-status">Checking...</p>
+        <button id="subscribe" hidden>Subscribe</button>
+        <button id="unsubscribe" class="quiet" hidden>Unsubscribe</button>
+        <button id="notify-refresh" class="link">Refresh status</button>
       </section>
       <section class="card">
-        <h2>ייבוא הזמנות מקובץ</h2>
-        <p>קובץ CSV עם העמודות: שם הלקוח, תיאור המוצר, מחיר. עד 200 הזמנות.</p>
+        <h2>Import orders from a file</h2>
+        <p>CSV file with the columns customer_name, product_description, price. Up to 200 orders.</p>
         <form id="import-form">
-          <input name="file" type="file" accept=".csv,text/csv" aria-label="קובץ CSV" required>
-          <button>ייבוא</button>
+          <input name="file" type="file" accept=".csv,text/csv" aria-label="CSV file" required>
+          <button>Import</button>
         </form>
         <p id="import-status" role="status"></p>
-        <a id="import-sample" download="orders-sample.csv">הורדת קובץ לדוגמה</a>
+        <a id="import-sample" download="orders-sample.csv">Download a sample file</a>
       </section>
       <section class="card">
-        <h2>דוח הזמנות שנמחקו</h2>
-        <p>קובץ PDF עם ההזמנות שנמחקו בחודש האחרון.</p>
-        <button id="report">הפקת דוח</button>
-        <a id="report-link" target="_blank" rel="noopener" hidden>הורדת הדוח</a>
+        <h2>Deleted orders report</h2>
+        <p>PDF file with the orders deleted in the last 30 days.</p>
+        <button id="report">Create report</button>
+        <a id="report-link" target="_blank" rel="noopener" hidden>Download report</a>
       </section>
     </div>
   </main>
@@ -101,29 +101,29 @@
   <dialog id="order-dialog">
     <form id="order-form">
       <h2 id="order-title"></h2>
-      <label>שם הלקוח <input name="customer_name" required></label>
-      <label>תיאור המוצר <textarea name="product_description" rows="3" required></textarea></label>
-      <label>מחיר <input name="price" type="number" min="0" step="0.01" dir="ltr" required></label>
+      <label>Customer name <input name="customer_name" dir="auto" required></label>
+      <label>Product description <textarea name="product_description" rows="3" dir="auto" required></textarea></label>
+      <label>Price <input name="price" type="number" min="0" step="0.01" required></label>
       <div class="bar">
-        <button>שמירה</button>
-        <button type="button" class="quiet" data-close>ביטול</button>
+        <button>Save</button>
+        <button type="button" class="quiet" data-close>Cancel</button>
       </div>
       <p class="error" role="alert"></p>
     </form>
   </dialog>
 
   <dialog id="view-dialog">
-    <h2>פרטי הזמנה</h2>
+    <h2>Order details</h2>
     <dl id="view-fields"></dl>
-    <button class="quiet" data-close>סגירה</button>
+    <button class="quiet" data-close>Close</button>
   </dialog>
 
   <dialog id="delete-dialog">
-    <h2>למחוק את ההזמנה?</h2>
+    <h2>Delete this order?</h2>
     <p id="delete-text"></p>
     <div class="bar">
-      <button id="delete-confirm" class="danger">מחיקה</button>
-      <button class="quiet" data-close>ביטול</button>
+      <button id="delete-confirm" class="danger">Delete</button>
+      <button class="quiet" data-close>Cancel</button>
     </div>
     <p class="error" role="alert"></p>
   </dialog>

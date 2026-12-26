@@ -12,15 +12,6 @@ sqs = boto3.client("sqs")
 IMPORT_QUEUE_URL = os.environ["IMPORT_QUEUE_URL"]
 MAX_ROWS = 200
 
-# Accepted column titles -> order field
-COLUMNS = {
-    "customer_name": "customer_name",
-    "שם הלקוח": "customer_name",
-    "product_description": "product_description",
-    "תיאור המוצר": "product_description",
-    "price": "price",
-    "מחיר": "price",
-}
 FIELDS = ("customer_name", "product_description", "price")
 
 CORS_HEADERS = {
@@ -46,14 +37,14 @@ def parse_csv(text):
     delimiter = max(",;\t", key=header.count)
     rows = [(number, row) for number, row in
             enumerate(csv.reader(io.StringIO(text), delimiter=delimiter), start=1) if any(c.strip() for c in row)]
-    names = [COLUMNS.get(title.strip()) for title in rows[0][1]] if rows else []
+    names = [title.strip().lower() for title in rows[0][1]] if rows else []
     if any(field not in names for field in FIELDS):
         return None, "The first line must have the columns customer_name, product_description, price"
     if len(rows) == 1:
         return None, "The file has no orders"
     if len(rows) - 1 > MAX_ROWS:
         return None, f"A file can have up to {MAX_ROWS} orders"
-    return [(number, {name: value.strip() for name, value in zip(names, row) if name})
+    return [(number, {name: value.strip() for name, value in zip(names, row)})
             for number, row in rows[1:]], None
 
 

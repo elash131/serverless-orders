@@ -13,19 +13,19 @@ let deletingId = null;
 /* ---------- messages ---------- */
 
 const COGNITO_ERRORS = {
-  NotAuthorizedException: "הדוא״ל או הסיסמה שגויים.",
-  UserNotFoundException: "הדוא״ל או הסיסמה שגויים.",
-  UsernameExistsException: "כבר קיים משתמש עם הדוא״ל הזה.",
-  InvalidPasswordException: "הסיסמה לא עומדת בדרישות.",
-  CodeMismatchException: "קוד האימות שגוי.",
-  ExpiredCodeException: "קוד האימות פג. אפשר לשלוח קוד חדש.",
-  LimitExceededException: "יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.",
+  NotAuthorizedException: "Wrong email or password.",
+  UserNotFoundException: "Wrong email or password.",
+  UsernameExistsException: "A user with this email already exists.",
+  InvalidPasswordException: "The password does not meet the requirements.",
+  CodeMismatchException: "Wrong verification code.",
+  ExpiredCodeException: "The code has expired. Send a new one.",
+  LimitExceededException: "Too many attempts. Try again in a few minutes.",
 };
 const API_ERRORS = {
-  400: "הפרטים שנשלחו לא תקינים. בקובץ, בדקו גם את שמות העמודות.",
-  401: "ההתחברות פגה. התחברו שוב.",
-  403: "אין לך גישה להזמנה הזו.",
-  404: "ההזמנה לא נמצאה.",
+  400: "The details are not valid. For a file, check the column names too.",
+  401: "Your session has expired. Log in again.",
+  403: "You do not have access to this order.",
+  404: "Order not found.",
 };
 
 function showMessage(text, bad = false) {
@@ -41,7 +41,7 @@ async function busy(button, task, errorBox) {
   try {
     await task();
   } catch (err) {
-    const text = err instanceof TypeError ? "אין חיבור לשרת. נסו שוב." : err.message;
+    const text = err instanceof TypeError ? "Cannot reach the server. Try again." : err.message;
     if (errorBox && errorBox.closest("dialog").open) errorBox.textContent = text;
     else showMessage(text, true);
   } finally {
@@ -63,7 +63,7 @@ async function cognito(action, body) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const code = (data.__type || "").split("#").pop();
-    const err = new Error(COGNITO_ERRORS[code] || data.message || "הפעולה נכשלה.");
+    const err = new Error(COGNITO_ERRORS[code] || data.message || "The action failed.");
     err.code = code;
     throw err;
   }
@@ -131,7 +131,7 @@ async function api(method, path, body) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) endSession();
-  if (!res.ok) throw new Error(API_ERRORS[res.status] || "השרת לא הצליח לבצע את הפעולה. נסו שוב.");
+  if (!res.ok) throw new Error(API_ERRORS[res.status] || "The server could not complete the action. Try again.");
   return data;
 }
 
@@ -156,12 +156,13 @@ function render() {
   busy($("notify-refresh"), loadNotifications);
 }
 
-const formatDate = (iso) => new Date(iso).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" });
-const formatPrice = (n) => Number(n).toLocaleString("he-IL", { maximumFractionDigits: 2 });
+const formatDate = (iso) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+const formatPrice = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 function cell(text, className) {
   const td = document.createElement("td");
   td.textContent = text;
+  td.dir = "auto";
   if (className) td.className = className;
   return td;
 }
@@ -180,9 +181,9 @@ async function loadOrders() {
     const tr = document.createElement("tr");
     const actions = cell("", "actions");
     actions.append(
-      actionButton("פרטים", "quiet", (b) => busy(b, () => openView(order.order_id))),
-      actionButton("עריכה", "quiet", () => openOrderForm(order)),
-      actionButton("מחיקה", "danger", () => openDelete(order)),
+      actionButton("Details", "quiet", (b) => busy(b, () => openView(order.order_id))),
+      actionButton("Edit", "quiet", () => openOrderForm(order)),
+      actionButton("Delete", "danger", () => openDelete(order)),
     );
     tr.append(cell(order.customer_name, "text"), cell(order.product_description, "text"),
       cell(formatPrice(order.price)), cell(formatDate(order.creation_date)), actions);
@@ -197,7 +198,7 @@ async function loadOrders() {
 function openOrderForm(order) {
   const form = $("order-form");
   editingId = order ? order.order_id : null;
-  $("order-title").textContent = order ? "עריכת הזמנה" : "הזמנה חדשה";
+  $("order-title").textContent = order ? "Edit order" : "New order";
   form.reset();
   form.querySelector(".error").textContent = "";
   if (order) {
@@ -209,9 +210,9 @@ function openOrderForm(order) {
 async function openView(id) {
   const { order } = await api("GET", orderPath(id));
   const fields = [
-    ["מזהה הזמנה", order.order_id], ["לקוח", order.customer_name], ["מוצר", order.product_description],
-    ["מחיר", formatPrice(order.price)], ["נוצרה", formatDate(order.creation_date)],
-    ["עודכנה", formatDate(order.last_modified_date)], ["דוא״ל העסק", order.business_email],
+    ["Order ID", order.order_id], ["Customer", order.customer_name], ["Product", order.product_description],
+    ["Price", formatPrice(order.price)], ["Created", formatDate(order.creation_date)],
+    ["Last modified", formatDate(order.last_modified_date)], ["Business email", order.business_email],
   ];
   $("view-fields").replaceChildren(...fields.flatMap(([label, value]) => {
     const dt = document.createElement("dt");
@@ -233,12 +234,12 @@ function openDelete(order) {
 
 function showNotificationStatus(status) {
   $("notify-status").textContent = {
-    SUBSCRIBED: "ההתראות פעילות. כשתימחק הזמנה יישלח מייל.",
-    PENDING_CONFIRMATION: "נשלח מייל אישור. לחצו בו על Confirm subscription ואז על ״רענון המצב״.",
-    NOT_SUBSCRIBED: "ההתראות כבויות.",
+    SUBSCRIBED: "Notifications are on. You get an email when an order is deleted.",
+    PENDING_CONFIRMATION: "We sent a confirmation email. Select “Confirm subscription” in it, then “Refresh status” here.",
+    NOT_SUBSCRIBED: "Notifications are off.",
   }[status];
   $("subscribe").hidden = status === "SUBSCRIBED";
-  $("subscribe").textContent = status === "PENDING_CONFIRMATION" ? "שליחת מייל האישור שוב" : "הרשמה להתראות";
+  $("subscribe").textContent = status === "PENDING_CONFIRMATION" ? "Resend confirmation email" : "Subscribe";
   $("unsubscribe").hidden = status !== "SUBSCRIBED";
 }
 
@@ -298,7 +299,7 @@ onSubmit("confirm-form", async ({ code }, form) => {
 
 onClick("resend", async () => {
   await cognito("ResendConfirmationCode", { ClientId: config.clientId, Username: pendingSignup.email });
-  showMessage("נשלח קוד חדש.");
+  showMessage("A new code was sent.");
 });
 
 onClick("logout", async () => {
@@ -319,14 +320,14 @@ onSubmit("order-form", async (fields) => {
   else await api("POST", "/orders", body);
   $("order-dialog").close();
   await loadOrders();
-  showMessage(editingId ? "ההזמנה עודכנה." : "ההזמנה נוצרה.");
+  showMessage(editingId ? "Order updated." : "Order created.");
 }, $("order-form").querySelector(".error"));
 
 onClick("delete-confirm", async () => {
   await api("DELETE", orderPath(deletingId));
   $("delete-dialog").close();
   await loadOrders();
-  showMessage("ההזמנה נמחקה.");
+  showMessage("Order deleted.");
 }, $("delete-dialog").querySelector(".error"));
 
 async function readCsv(file) {
@@ -342,7 +343,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 onSubmit("import-form", async ({ file }, form) => {
   const status = $("import-status");
-  status.textContent = "שולח...";
+  status.textContent = "Sending...";
   let result;
   try {
     result = await api("POST", "/orders/import", { csv: await readCsv(file) });
@@ -352,22 +353,22 @@ onSubmit("import-form", async ({ file }, form) => {
   }
   form.reset();
   const { order_ids: ids, rejected_lines: rejected, not_queued: notQueued } = result;
-  let note = rejected.length ? ` שורות שלא נקלטו בגלל פרטים חסרים או מחיר לא תקין: ${rejected.join(", ")}.` : "";
-  if (notQueued) note += ` ${notQueued} הזמנות לא נשלחו. נסו אותן שוב.`;
+  let note = rejected.length ? ` Lines skipped because of missing details or a wrong price: ${rejected.join(", ")}.` : "";
+  if (notQueued) note += ` ${notQueued} orders were not sent. Try them again.`;
   // The queue is processed in the background, so follow the list until every order is in it
   let saved = 0;
   for (let i = 0; i < 40 && saved < ids.length && session; i += 1) {
     if (i) await pause(1500);
     const listed = new Set(await loadOrders());
     saved = ids.filter((id) => listed.has(id)).length;
-    status.textContent = `נקלטו ${saved} מתוך ${ids.length} הזמנות.${note}`;
+    status.textContent = `Imported ${saved} of ${ids.length} orders.${note}`;
   }
-  if (!ids.length) status.textContent = `לא נקלטו הזמנות.${note}`;
-  else if (saved < ids.length) status.textContent += " השאר עדיין בתור. אפשר לרענן את הדף בעוד כמה דקות.";
+  if (!ids.length) status.textContent = `No orders were imported.${note}`;
+  else if (saved < ids.length) status.textContent += " The rest are still in the queue. Reload the page in a few minutes.";
 });
 
 $("import-sample").href = URL.createObjectURL(new Blob(
-  ["\ufeffשם הלקוח,תיאור המוצר,מחיר\r\nדנה לוי,עוגת שוקולד,120\r\nיוסי כהן,\"מגש פירות, גדול\",85.5\r\n"],
+  ["\ufeffcustomer_name,product_description,price\r\nDana Levi,Chocolate cake,120\r\nYossi Cohen,\"Fruit platter, large\",85.5\r\n"],
   { type: "text/csv" },
 ));
 
@@ -380,7 +381,7 @@ onClick("report", async () => {
   const data = await api("POST", "/reports/deleted-orders");
   $("report-link").href = data.download_url;
   $("report-link").hidden = false;
-  showMessage(`${data.message} הקישור להורדה תקף ל-15 דקות.`);
+  showMessage(`${data.message} The download link is valid for 15 minutes.`);
 });
 
 document.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => {
@@ -390,4 +391,4 @@ document.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("clic
 document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
 if (config) render();
-else showMessage("חשבון הגיבוי עוד לא הוגדר.", true);
+else showMessage("The backup account is not set up yet.", true);

@@ -1,28 +1,40 @@
 # Serverless Orders
 
-מערכת Serverless לניהול הזמנות לעסקים קטנים. פרויקט גמר בקורס AWS.
+A serverless order management system for small businesses. Final project of an AWS course.
 
-| תיקייה או קובץ | מה יש בו |
+Each user is one business. A business creates, views, updates and deletes its own orders, gets an
+email when an order is deleted, downloads a PDF report of deleted orders, and imports orders from a
+CSV file.
+
+**Web app:** https://elash131.github.io/serverless-orders/
+
+| Path | Contents |
 |---|---|
-| `backend/` | הקוד של שבע פונקציות ה-Lambda |
-| `docs/` | האתר: HTML, CSS ו-JavaScript |
-| `deploy.py` | מקים או מעדכן את כל המערכת בחשבון AWS. מתאים לחשבון הראשי ולחשבון הגיבוי |
-| `scripts/check.py` | בודק את כל המערכת מול החשבון האמיתי, ומנקה אחריו |
+| `backend/` | Code of the seven Lambda functions |
+| `docs/` | The web app (HTML, CSS, JavaScript), hosted on GitHub Pages |
+| `deploy.py` | Sets up or updates the whole system in an AWS account, main or backup |
+| `scripts/check.py` | Tests the whole system on the real account and cleans up after itself |
 
-## פריסה
+## Deploy
 
-ב-AWS CloudShell, באזור us-east-1:
+In AWS CloudShell, in us-east-1:
 
 ```
+git clone https://github.com/elash131/serverless-orders
+cd serverless-orders
 python3 deploy.py
+python3 scripts/check.py
 ```
 
-בסוף מודפסות ההגדרות לאתר. מעתיקים אותן ל-`docs/config.js`, תחת `main` או `backup`. אתר הגיבוי נפתח עם `?env=backup` בסוף הכתובת.
+`deploy.py` ends by printing the settings for the web app. Copy them to `docs/config.js`, under
+`main` or `backup`. The backup site opens with `?env=backup` at the end of the address.
 
-## בתחילת כל הפעלה של המעבדה
+## At the start of each lab session
 
-הטריגרים של המחיקה והייבוא עלולים להיות כבויים. הפקודה הזו מדליקה אותם:
+The delete and import triggers may be off. This command switches them back on:
 
 ```
 python3 deploy.py --triggers
 ```
+
+They can take a few minutes to start working.

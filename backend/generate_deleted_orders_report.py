@@ -20,12 +20,12 @@ CORS_HEADERS = {
 
 # Backup field -> label in the report
 FIELDS = [
-    ("customer_name", "שם הלקוח"),
-    ("product_description", "תיאור המוצר"),
-    ("price", "מחיר"),
-    ("creation_date", "נוצרה"),
-    ("last_modified_date", "עודכנה"),
-    ("deleted_at", "נמחקה"),
+    ("customer_name", "Customer name"),
+    ("product_description", "Product"),
+    ("price", "Price"),
+    ("creation_date", "Created"),
+    ("last_modified_date", "Last modified"),
+    ("deleted_at", "Deleted"),
 ]
 DATE_FIELDS = {"creation_date", "last_modified_date", "deleted_at"}
 
@@ -101,32 +101,28 @@ def build_pdf_bytes(business_email, deleted_orders, generated_at):
     value_width = pdf.epw - label_width
 
     def row(label, value, bold=False, fill=False):
-        """Label on the right, value on its left. Separate cells keep ids and dates readable."""
-        top = pdf.get_y()
-        pdf.set_x(pdf.l_margin + value_width)
         pdf.set_font("DejaVu", "B", 10)
-        pdf.cell(label_width, 7, label, align="R", fill=fill)
-        pdf.set_xy(pdf.l_margin, top)
+        pdf.cell(label_width, 7, label, fill=fill)
         pdf.set_font("DejaVu", "B" if bold else "", 10)
-        pdf.multi_cell(value_width, 7, value, align="R", fill=fill, new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(value_width, 7, value, align="L", fill=fill, new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_font("DejaVu", "B", 18)
-    pdf.cell(0, 12, "דוח הזמנות שנמחקו", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 12, "Deleted Orders Report", align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
-    row("עסק", business_email)
-    row("הופק", format_date(generated_at))
-    row("מספר הזמנות", str(len(deleted_orders)))
+    row("Business", business_email)
+    row("Generated", format_date(generated_at))
+    row("Orders", str(len(deleted_orders)))
     pdf.ln(4)
 
     if not deleted_orders:
         pdf.set_font("DejaVu", "", 12)
-        pdf.cell(0, 10, "לא נמצאו הזמנות שנמחקו.", align="R", new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 10, "No deleted orders were found.", new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_fill_color(232, 238, 247)
     for order in deleted_orders:
         if pdf.will_page_break(50):
             pdf.add_page()
-        row("הזמנה", order.get("order_id", "-"), bold=True, fill=True)
+        row("Order ID", order.get("order_id", "-"), bold=True, fill=True)
         for field, label in FIELDS:
             value = order.get(field) or "-"
             row(label, format_date(value) if field in DATE_FIELDS else value)
@@ -166,7 +162,7 @@ def lambda_handler(event, context):
         return build_response(
             200,
             {
-                "message": f"הדוח הופק, {count} הזמנות." if count else "לא נמצאו הזמנות שנמחקו. הופק דוח ריק.",
+                "message": f"Report created. Deleted orders: {count}." if count else "No deleted orders were found. An empty report was created.",
                 "deleted_orders_count": count,
                 "download_url": download_url,
                 "expires_in_seconds": LINK_SECONDS,
