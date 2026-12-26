@@ -4,57 +4,114 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Order Management</title>
+  <meta name="description" content="Order management for small businesses: take, change and find orders in one place.">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Hebrew:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=Heebo:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <header>
-    <h1>Order Management</h1>
+    <a class="brand" href="">Order<br>Management</a>
+    <nav id="guest-nav" hidden>
+      <a href="#features">What it does</a>
+      <a href="#start">How to start</a>
+      <button type="button" class="accent" data-show="login-form">Business login</button>
+    </nav>
     <div id="user-bar" hidden>
       <span id="user-email"></span>
-      <button id="logout" class="quiet">Log out</button>
+      <button id="logout" class="outline">Log out</button>
     </div>
   </header>
 
   <p id="message" role="status" hidden></p>
 
   <main id="auth" hidden>
-    <form id="login-form">
-      <h2>Log in</h2>
-      <label>Email <input name="email" type="email" autocomplete="username" required></label>
-      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-      <button>Log in</button>
-      <button type="button" class="link" data-show="signup-form">New business? Sign up</button>
-    </form>
+    <section class="hero">
+      <div class="hero-text">
+        <div id="intro">
+          <h1>Order management for small businesses</h1>
+          <p>Write down every order, change it when the customer calls, and find it again in seconds.</p>
+          <button type="button" class="accent" data-show="signup-form">Sign up</button>
+          <button type="button" class="outline" data-show="login-form">Log in</button>
+        </div>
 
-    <form id="signup-form" hidden>
-      <h2>Sign up</h2>
-      <label>Email <input name="email" type="email" autocomplete="username" required></label>
-      <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-      <p class="hint">At least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol.</p>
-      <button>Sign up</button>
-      <button type="button" class="link" data-show="login-form">Already registered? Log in</button>
-    </form>
+        <form id="login-form">
+          <h2>Log in</h2>
+          <label>Email <input name="email" type="email" autocomplete="username" required></label>
+          <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+          <button>Log in</button>
+          <button type="button" class="link" data-show="signup-form">New business? Sign up</button>
+        </form>
 
-    <form id="confirm-form" hidden>
-      <h2>Verify your email</h2>
-      <p>We sent a verification code to <span id="confirm-email"></span>.</p>
-      <label>Verification code <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
-      <button>Verify</button>
-      <button type="button" class="link" id="resend">Send a new code</button>
-    </form>
+        <form id="signup-form" hidden>
+          <h2>Sign up</h2>
+          <label>Email <input name="email" type="email" autocomplete="username" required></label>
+          <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+          <p class="hint">At least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol.</p>
+          <button>Sign up</button>
+          <button type="button" class="link" data-show="login-form">Already registered? Log in</button>
+        </form>
+
+        <form id="confirm-form" hidden>
+          <h2>Verify your email</h2>
+          <p>We sent a verification code to <span id="confirm-email"></span>.</p>
+          <label>Verification code <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+          <button>Verify</button>
+          <button type="button" class="link" id="resend">Send a new code</button>
+        </form>
+      </div>
+      <img src="images/counter.jpg" alt="A shop worker hands two packed boxes to a customer over the counter">
+    </section>
+
+    <div id="landing">
+      <section id="features" class="mosaic">
+        <img class="wide" src="images/bakery.jpg" alt="Trays of fresh pastries on a bakery counter" loading="lazy">
+        <div class="block">
+          <h2>One list for all your orders</h2>
+          <p>Customer, product, price and date in one table. Open an order by its ID, edit it, or sort the list by date.</p>
+        </div>
+        <div class="block yellow">
+          <h2>Bring a whole file</h2>
+          <p>Upload a CSV file with up to 200 orders. Lines with missing details are listed, so you can fix them.</p>
+        </div>
+        <img class="wide" src="images/packing.jpg" alt="A woman opens a cardboard box next to a tablet" loading="lazy">
+        <img class="wide" src="images/flowers.jpg" alt="A wrapped bouquet and florist tools on a work table" loading="lazy">
+        <div class="block grey">
+          <h2>Deleted orders leave a trace</h2>
+          <p>Subscribe to get an email when an order is deleted, and download a PDF report of the last 30 days.</p>
+        </div>
+      </section>
+
+      <section id="start" class="start">
+        <h2>Start in three steps</h2>
+        <ol>
+          <li>Sign up with your email and a password.</li>
+          <li>Enter the code we send you.</li>
+          <li>Add your first order.</li>
+        </ol>
+        <button type="button" data-show="signup-form">Sign up</button>
+      </section>
+
+      <footer>
+        <p class="brand">Order<br>Management</p>
+        <p>A student project for an AWS course. <a href="https://github.com/elash131/serverless-orders">Source code</a></p>
+        <p>Photos from Unsplash: Dan Burton, Elisha Terada, M. Cooper, Dominik Pearce</p>
+      </footer>
+    </div>
   </main>
 
   <main id="app" hidden>
-    <section class="orders">
-      <div class="title-row">
-        <h2>My orders</h2>
-        <span id="count"></span>
-        <button id="new-order">New order</button>
+    <div class="banner">
+      <div>
+        <h1>My orders</h1>
+        <p id="count"></p>
+        <button id="new-order" class="accent">New order</button>
       </div>
+      <img src="images/counter.jpg" alt="">
+    </div>
+    <section class="orders">
       <div class="tools">
         <form id="find-form">
           <input name="order_id" placeholder="Order ID" aria-label="Order ID" required>
@@ -76,7 +133,7 @@
 
     <aside>
       <section>
-        <h3>Import orders from a file</h3>
+        <h2>Import orders from a file</h2>
         <p>CSV with the columns customer_name, product_description and price, up to 200 orders. <a id="import-sample" download="orders-sample.csv">Download a sample file</a></p>
         <form id="import-form">
           <div class="file">
@@ -89,13 +146,13 @@
         <p id="import-status" role="status"></p>
       </section>
       <section>
-        <h3>Deleted orders report</h3>
+        <h2>Deleted orders report</h2>
         <p>PDF with the orders deleted in the last 30 days.</p>
         <button id="report" class="quiet">Create report</button>
         <a id="report-link" target="_blank" rel="noopener" hidden>Download report</a>
       </section>
       <section>
-        <h3>Delete notifications</h3>
+        <h2>Delete notifications</h2>
         <p id="notify-status">Checking...</p>
         <button id="subscribe" class="quiet" hidden>Subscribe</button>
         <button id="unsubscribe" class="quiet" hidden>Unsubscribe</button>
@@ -134,7 +191,7 @@
     <p class="error" role="alert"></p>
   </dialog>
 
-  <script src="config.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="config.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

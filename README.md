@@ -42,3 +42,5 @@ python3 deploy.py --triggers
 ```
 
 They can take a few minutes to start working.
+
+Photos on the landing page are from Unsplash, by Dan Burton, Elisha Terada, M. Cooper and Dominik Pearce (Unsplash License).

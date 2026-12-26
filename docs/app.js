@@ -102,11 +102,11 @@ async function login(email, password) {
   render();
 }
 
-function endSession() {
+function endSession(nextScreen = "login-form") {
   session = null;
   sessionStorage.removeItem(SESSION_KEY);
   document.querySelectorAll("dialog[open]").forEach((d) => d.close());
-  render();
+  render(nextScreen);
 }
 
 async function idToken() {
@@ -145,18 +145,23 @@ const orderPath = (id) => `/orders/${encodeURIComponent(id)}`;
 /* ---------- screens ---------- */
 
 function showAuthForm(id) {
-  ["login-form", "signup-form", "confirm-form"].forEach((f) => { $(f).hidden = f !== id; });
+  ["intro", "login-form", "signup-form", "confirm-form"].forEach((f) => { $(f).hidden = f !== id; });
+  $("landing").hidden = id !== "intro";
+  window.scrollTo(0, 0);
+  if (id !== "intro") $(id).querySelector("input").focus();
 }
 
-function render() {
+// Without a login the page shows the landing page, or the form named in signedOutScreen
+function render(signedOutScreen = "intro") {
   $("auth").hidden = Boolean(session);
   $("app").hidden = !session;
   $("user-bar").hidden = !session;
+  $("guest-nav").hidden = Boolean(session);
   $("report-link").hidden = true;
   $("import-status").textContent = "";
   $("count").textContent = "";
   $("orders").tBodies[0].replaceChildren();
-  if (!session) return showAuthForm("login-form");
+  if (!session) return showAuthForm(signedOutScreen);
   $("user-email").textContent = session.email;
   busy($("sort"), loadOrders);
   busy($("notify-refresh"), loadNotifications);
@@ -337,7 +342,7 @@ onClick("resend", async () => {
 
 onClick("logout", async () => {
   const token = session.refreshToken;
-  endSession();
+  endSession("intro");
   // Also cancels the refresh token on the server; the local sign-out does not depend on it
   await cognito("RevokeToken", { ClientId: config.clientId, Token: token }).catch(() => {});
 });
@@ -427,9 +432,10 @@ onClick("report", async () => {
 
 document.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => {
   showMessage("");
-  clearFieldErrors(b.form);
+  clearFieldErrors($(b.dataset.show));
   showAuthForm(b.dataset.show);
 }));
+document.querySelectorAll("#guest-nav a").forEach((a) => a.addEventListener("click", () => showAuthForm("intro")));
 document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
 if (config) render();
