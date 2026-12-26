@@ -8,7 +8,7 @@ a resource. The same command sets up the main account and the backup account.
 
     python3 deploy.py --triggers
 
-only switches the two delete triggers back on.
+only switches the triggers back on.
 """
 import hashlib
 import io
@@ -26,6 +26,7 @@ REGION = "us-east-1"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TABLE, GSI = "orders", "business_id-creation_date-index"
 TOPIC = "DeletedOrdersNotifications"
+IMPORT_QUEUE, IMPORT_DLQ = "OrdersImportQueue", "OrdersImportDLQ"
 APP_CLIENT = "orders-web-app"
 API, AUTHORIZER, STAGE = "OrdersAPI", "CognitoOrdersAuthorizer", "prod"
 LAYER = "fpdf2-layer"
@@ -39,7 +40,8 @@ FUNCTIONS = {
     "SendDeleteNotification": ("send_delete_notification.py", 10),
     "BackupDeletedOrder": ("backup_deleted_order.py", 10),
     "GenerateDeletedOrdersReport": ("generate_deleted_orders_report.py", 30),
-    "TranslateOrder": ("translate_order.py", 10),
+    "ImportOrders": ("import_orders.py", 20),
+    "ProcessImportedOrder": ("process_imported_order.py", 10),
 }
 ROUTES = [
     ("POST", "/orders", "OrdersHandler"),
@@ -47,7 +49,7 @@ ROUTES = [
     ("GET", "/orders/{order_id}", "OrdersHandler"),
     ("PUT", "/orders/{order_id}", "OrdersHandler"),
     ("DELETE", "/orders/{order_id}", "OrdersHandler"),
-    ("POST", "/orders/{order_id}/translate", "TranslateOrder"),
+    ("POST", "/orders/import", "ImportOrders"),
     ("GET", "/notifications/status", "NotificationsHandler"),
     ("POST", "/notifications/subscribe", "NotificationsHandler"),
     ("POST", "/notifications/unsubscribe", "NotificationsHandler"),
@@ -215,27 +217,46 @@ def ensure_functions(role, env_by_function, layer_arn):
     return arns
 
 
-def ensure_triggers(stream_arn):
-    """Create the two delete triggers, or switch them back on if they are off."""
+def ensure_queue():
+    """Queue of imported orders. A message that fails 3 times moves to the dead-letter queue."""
+    sqs = session.client("sqs")
+    dlq_url = sqs.create_queue(QueueName=IMPORT_DLQ)["QueueUrl"]  # returns the existing one
+    dlq_arn = sqs.get_queue_attributes(
+        QueueUrl=dlq_url, AttributeNames=["QueueArn"])["Attributes"]["QueueArn"]
+    url = sqs.create_queue(QueueName=IMPORT_QUEUE)["QueueUrl"]
+    sqs.set_queue_attributes(QueueUrl=url, Attributes={
+        "VisibilityTimeout": "60",
+        "RedrivePolicy": json.dumps({"deadLetterTargetArn": dlq_arn, "maxReceiveCount": 3})})
+    say(f"Queue {IMPORT_QUEUE}: ready")
+    return url, sqs.get_queue_attributes(
+        QueueUrl=url, AttributeNames=["QueueArn"])["Attributes"]["QueueArn"]
+
+
+def ensure_triggers(stream_arn, queue_arn):
+    """Create the triggers, or switch them back on if they are off."""
+    on_delete = {
+        "EventSourceArn": stream_arn, "StartingPosition": "LATEST",
+        "FilterCriteria": {"Filters": [{"Pattern": json.dumps({"eventName": ["REMOVE"]})}]}}
+    triggers = {
+        "SendDeleteNotification": on_delete,
+        "BackupDeletedOrder": on_delete,
+        "ProcessImportedOrder": {
+            "EventSourceArn": queue_arn, "FunctionResponseTypes": ["ReportBatchItemFailures"]},
+    }
     waiting = {}
-    for name in ("SendDeleteNotification", "BackupDeletedOrder"):
+    for name, settings in triggers.items():
         mappings = lam.list_event_source_mappings(FunctionName=name)["EventSourceMappings"]
-        mapping = next((m for m in mappings if m["EventSourceArn"] == stream_arn), None)
+        mapping = next((m for m in mappings if m["EventSourceArn"] == settings["EventSourceArn"]), None)
         if not mapping:
-            mapping = lam.create_event_source_mapping(
-                FunctionName=name, EventSourceArn=stream_arn, StartingPosition="LATEST", BatchSize=10,
-                FilterCriteria={"Filters": [{"Pattern": json.dumps({"eventName": ["REMOVE"]})}]})
+            mapping = lam.create_event_source_mapping(FunctionName=name, BatchSize=10, **settings)
             say(f"Trigger of {name}: created")
         elif mapping["State"] in ("Disabled", "Disabling"):
             wait_for_trigger(mapping["UUID"], "Disabled")
             lam.update_event_source_mapping(UUID=mapping["UUID"], Enabled=True)
             say(f"Trigger of {name}: was off, switched on")
-        else:
-            say(f"Trigger of {name}: exists")
         waiting[name] = mapping["UUID"]
     for name, uuid in waiting.items():
-        state = wait_for_trigger(uuid, "Enabled")
-        say(f"Trigger of {name}: {state}")
+        say(f"Trigger of {name}: {wait_for_trigger(uuid, 'Enabled')}")
 
 
 def wait_for_trigger(uuid, wanted):
@@ -321,13 +342,14 @@ def main():
     print("Account:", account)
     if "--triggers" in sys.argv:  # quick fix for a new lab session
         table = session.client("dynamodb").describe_table(TableName=TABLE)["Table"]
-        return ensure_triggers(table["LatestStreamArn"])
+        return ensure_triggers(table["LatestStreamArn"], ensure_queue()[1])
     if "--yes" not in sys.argv and input("Deploy to this account? Type yes: ").strip().lower() != "yes":
         return print("Stopped. Nothing was changed.")
     role = session.client("iam").get_role(RoleName="LabRole")["Role"]["Arn"]
     stream_arn = ensure_table()
     bucket = ensure_bucket(account)
     topic_arn = session.client("sns").create_topic(Name=TOPIC)["TopicArn"]  # returns the existing one
+    queue_url, queue_arn = ensure_queue()
     api = find_api()
     pool_arn, client_id = ensure_user_pool(api)
     function_arns = ensure_functions(role, {
@@ -335,8 +357,9 @@ def main():
         "SendDeleteNotification": {"SNS_TOPIC_ARN": topic_arn},
         "BackupDeletedOrder": {"BUCKET_NAME": bucket},
         "GenerateDeletedOrdersReport": {"BUCKET_NAME": bucket},
+        "ImportOrders": {"IMPORT_QUEUE_URL": queue_url},
     }, ensure_layer())
-    ensure_triggers(stream_arn)
+    ensure_triggers(stream_arn, queue_arn)
     url = ensure_api(api, account, pool_arn, function_arns)
     print("\nDONE. Settings for the web app:")
     print(json.dumps({"apiUrl": url, "region": REGION, "clientId": client_id}, indent=2))

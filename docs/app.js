@@ -8,7 +8,6 @@ const $ = (id) => document.getElementById(id);
 let session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
 let pendingSignup = null; // email and password, kept in memory until the email is confirmed
 let editingId = null;
-let viewedId = null;
 let deletingId = null;
 
 /* ---------- messages ---------- */
@@ -23,7 +22,7 @@ const COGNITO_ERRORS = {
   LimitExceededException: "יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.",
 };
 const API_ERRORS = {
-  400: "הפרטים שנשלחו לא תקינים.",
+  400: "הפרטים שנשלחו לא תקינים. בקובץ, בדקו גם את שמות העמודות.",
   401: "ההתחברות פגה. התחברו שוב.",
   403: "אין לך גישה להזמנה הזו.",
   404: "ההזמנה לא נמצאה.",
@@ -149,6 +148,7 @@ function render() {
   $("app").hidden = !session;
   $("user-bar").hidden = !session;
   $("report-link").hidden = true;
+  $("import-status").textContent = "";
   $("orders").tBodies[0].replaceChildren();
   if (!session) return showAuthForm("login-form");
   $("user-email").textContent = session.email;
@@ -191,6 +191,7 @@ async function loadOrders() {
   $("orders").tBodies[0].replaceChildren(...rows);
   $("orders").hidden = rows.length === 0;
   $("empty").hidden = rows.length > 0;
+  return orders.map((order) => order.order_id);
 }
 
 function openOrderForm(order) {
@@ -207,7 +208,6 @@ function openOrderForm(order) {
 
 async function openView(id) {
   const { order } = await api("GET", orderPath(id));
-  viewedId = order.order_id;
   const fields = [
     ["מזהה הזמנה", order.order_id], ["לקוח", order.customer_name], ["מוצר", order.product_description],
     ["מחיר", formatPrice(order.price)], ["נוצרה", formatDate(order.creation_date)],
@@ -221,7 +221,6 @@ async function openView(id) {
     dd.dir = "auto";
     return [dt, dd];
   }));
-  $("translation").textContent = "";
   $("view-dialog").showModal();
 }
 
@@ -330,15 +329,47 @@ onClick("delete-confirm", async () => {
   showMessage("ההזמנה נמחקה.");
 }, $("delete-dialog").querySelector(".error"));
 
-onClick("translate", async () => {
-  $("translation").textContent = "מתרגם...";
+async function readCsv(file) {
+  const bytes = await file.arrayBuffer();
   try {
-    const data = await api("POST", `${orderPath(viewedId)}/translate`, { target_language: $("language").value });
-    $("translation").textContent = data.translated_text;
-  } catch (err) {
-    $("translation").textContent = "התרגום נכשל. נסו שוב.";
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1255").decode(bytes); // Hebrew CSV saved by older Excel
   }
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+onSubmit("import-form", async ({ file }, form) => {
+  const status = $("import-status");
+  status.textContent = "שולח...";
+  let result;
+  try {
+    result = await api("POST", "/orders/import", { csv: await readCsv(file) });
+  } catch (err) {
+    status.textContent = "";
+    throw err;
+  }
+  form.reset();
+  const { order_ids: ids, rejected_lines: rejected, not_queued: notQueued } = result;
+  let note = rejected.length ? ` שורות שלא נקלטו בגלל פרטים חסרים או מחיר לא תקין: ${rejected.join(", ")}.` : "";
+  if (notQueued) note += ` ${notQueued} הזמנות לא נשלחו. נסו אותן שוב.`;
+  // The queue is processed in the background, so follow the list until every order is in it
+  let saved = 0;
+  for (let i = 0; i < 40 && saved < ids.length && session; i += 1) {
+    if (i) await pause(1500);
+    const listed = new Set(await loadOrders());
+    saved = ids.filter((id) => listed.has(id)).length;
+    status.textContent = `נקלטו ${saved} מתוך ${ids.length} הזמנות.${note}`;
+  }
+  if (!ids.length) status.textContent = `לא נקלטו הזמנות.${note}`;
+  else if (saved < ids.length) status.textContent += " השאר עדיין בתור. אפשר לרענן את הדף בעוד כמה דקות.";
 });
+
+$("import-sample").href = URL.createObjectURL(new Blob(
+  ["\ufeffשם הלקוח,תיאור המוצר,מחיר\r\nדנה לוי,עוגת שוקולד,120\r\nיוסי כהן,\"מגש פירות, גדול\",85.5\r\n"],
+  { type: "text/csv" },
+));
 
 onClick("subscribe", async () => showNotificationStatus((await api("POST", "/notifications/subscribe")).status));
 onClick("unsubscribe", async () => showNotificationStatus((await api("POST", "/notifications/unsubscribe")).status));

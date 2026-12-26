@@ -33,7 +33,8 @@ FUNCTIONS = {
     "SendDeleteNotification": "send_delete_notification.py",
     "BackupDeletedOrder": "backup_deleted_order.py",
     "GenerateDeletedOrdersReport": "generate_deleted_orders_report.py",
-    "TranslateOrder": "translate_order.py",
+    "ImportOrders": "import_orders.py",
+    "ProcessImportedOrder": "process_imported_order.py",
 }
 
 session = boto3.Session(region_name=REGION)
@@ -120,6 +121,9 @@ def check_lambdas(stream_arn):
         check(f"{name} runs only on deletes",
               any(json.loads(f["Pattern"]).get("eventName") == ["REMOVE"] for f in filters),
               "no REMOVE filter")
+    mappings = client.list_event_source_mappings(FunctionName="ProcessImportedOrder")["EventSourceMappings"] \
+        if "ProcessImportedOrder" in env else []
+    check("Import trigger is enabled", any(m["State"] == "Enabled" for m in mappings))
     topics = [t["TopicArn"] for page in session.client("sns").get_paginator("list_topics").paginate()
               for t in page["Topics"]]
     arn = next((t for t in topics if t.endswith(":" + TOPIC_NAME)), None)
@@ -194,7 +198,7 @@ class TempUsers:
 
 def check_api(base, a, b, bucket):
     orders_url = f"{base}/orders"
-    wait_for_route(f"{base}/orders/x/translate")
+    wait_for_route(f"{base}/orders/import")
     wait_for_route(f"{base}/reports/deleted-orders")
     status, _ = call("GET", orders_url)
     check("Request without login is refused", status == 401, str(status))
@@ -242,13 +246,6 @@ def check_api(base, a, b, bucket):
     check("Notification status works", status == 200 and body.get("status") == "NOT_SUBSCRIBED",
           f"{status} {body}")
 
-    status, body = call("POST", f"{url}/translate", a["token"], {"target_language": "en"})
-    check("Translate order (Amazon Translate)", status == 200 and "cake" in body.get("translated_text", "").lower(),
-          f"{status} {body}")
-    status, body = call("POST", f"{url}/translate", b["token"], {"target_language": "en"})
-    check("Another business cannot translate it",
-          status == 403 and body.get("error", "").startswith("Forbidden"), f"{status} {body}")
-
     status, body = call("DELETE", url, a["token"])
     check("Delete order", status == 200, f"{status} {body}")
     check("Deleted order is gone", call("GET", url, a["token"])[0] == 404)
@@ -268,8 +265,28 @@ def check_api(base, a, b, bucket):
           "no log line found")
 
 
+    check_import(base, a, b)
     check_report(base, a, 1, "Report with the deleted order")
     check_report(base, b, 0, "Another business gets an empty report")
+
+
+def check_import(base, a, b):
+    text = "שם הלקוח,תיאור המוצר,מחיר\nדנה,\"עוגה, גדולה\",50\nיוסי,עוגיות,abc\nרון,לחם,12.5\n"
+    status, body = call("POST", f"{base}/orders/import", a["token"], {"csv": text})
+    ids = set(body.get("order_ids", []))
+    check("Import a file (SQS)", status == 202 and len(ids) == 2, f"{status} {body}")
+    check("Import reports the bad line", body.get("rejected_lines") == [3], str(body))
+    saved = []
+    for _ in range(40):  # a new trigger can take a minute or two to start
+        orders = call("GET", f"{base}/orders", a["token"])[1].get("orders", [])
+        saved = [o for o in orders if o["order_id"] in ids]
+        if ids and len(saved) == len(ids):
+            break
+        time.sleep(3)
+    check("Imported orders were saved from the queue",
+          sorted(o["product_description"] for o in saved) == ["לחם", "עוגה, גדולה"], f"{len(saved)} saved")
+    check("Another business does not see the imported orders",
+          call("GET", f"{base}/orders", b["token"])[1].get("count") == 0)
 
 
 def check_report(base, user, expected, name):

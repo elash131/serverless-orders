@@ -80,6 +80,16 @@
         <button id="notify-refresh" class="link">רענון המצב</button>
       </section>
       <section class="card">
+        <h2>ייבוא הזמנות מקובץ</h2>
+        <p>קובץ CSV עם העמודות: שם הלקוח, תיאור המוצר, מחיר. עד 200 הזמנות.</p>
+        <form id="import-form">
+          <input name="file" type="file" accept=".csv,text/csv" aria-label="קובץ CSV" required>
+          <button>ייבוא</button>
+        </form>
+        <p id="import-status" role="status"></p>
+        <a id="import-sample" download="orders-sample.csv">הורדת קובץ לדוגמה</a>
+      </section>
+      <section class="card">
         <h2>דוח הזמנות שנמחקו</h2>
         <p>קובץ PDF עם ההזמנות שנמחקו בחודש האחרון.</p>
         <button id="report">הפקת דוח</button>
@@ -105,20 +115,6 @@
   <dialog id="view-dialog">
     <h2>פרטי הזמנה</h2>
     <dl id="view-fields"></dl>
-    <div class="translate">
-      <label class="inline">תרגום התיאור ל
-        <select id="language">
-          <option value="en">אנגלית</option>
-          <option value="he">עברית</option>
-          <option value="ar">ערבית</option>
-          <option value="ru">רוסית</option>
-          <option value="fr">צרפתית</option>
-          <option value="es">ספרדית</option>
-        </select>
-      </label>
-      <button id="translate">תרגום</button>
-      <p id="translation" dir="auto" aria-live="polite"></p>
-    </div>
     <button class="quiet" data-close>סגירה</button>
   </dialog>
 
