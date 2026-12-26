@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Check stages 1-5 of the orders system. Run in AWS CloudShell (us-east-1):
+"""Check the deployed orders system. Run in AWS CloudShell (us-east-1):
 
-    python3 check_stages_1_5.py
+    python3 scripts/check.py
 
 Creates two temporary Cognito users and a few orders, tests the live API,
 and removes everything it created. It changes no existing data or settings.
@@ -10,6 +10,7 @@ Output is in English because terminals do not display Hebrew well.
 import hashlib
 import io
 import json
+import os
 import secrets
 import sys
 import time
@@ -25,12 +26,14 @@ API_NAME = "OrdersAPI"
 TABLE = "orders"
 GSI = "business_id-creation_date-index"
 TOPIC_NAME = "DeletedOrdersNotifications"
-# Fingerprint of the code saved in the repository (whitespace at line ends ignored)
-CODE_HASHES = {
-    "OrdersHandler": "181c26fd7e5f488d",
-    "NotificationsHandler": "fb96246c810d388e",
-    "SendDeleteNotification": "e69a2ee1d8c3b40b",
-    "BackupDeletedOrder": "b2806fdcb8d91f87",
+BACKEND = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend")
+FUNCTIONS = {
+    "OrdersHandler": "orders_handler.py",
+    "NotificationsHandler": "notifications_handler.py",
+    "SendDeleteNotification": "send_delete_notification.py",
+    "BackupDeletedOrder": "backup_deleted_order.py",
+    "GenerateDeletedOrdersReport": "generate_deleted_orders_report.py",
+    "TranslateOrder": "translate_order.py",
 }
 
 session = boto3.Session(region_name=REGION)
@@ -84,7 +87,7 @@ def check_table():
 def check_lambdas(stream_arn):
     client = session.client("lambda")
     env = {}
-    for name, expected in CODE_HASHES.items():
+    for name, source_file in FUNCTIONS.items():
         try:
             fn = client.get_function(FunctionName=name)
         except client.exceptions.ResourceNotFoundException:
@@ -94,7 +97,9 @@ def check_lambdas(stream_arn):
         with urllib.request.urlopen(fn["Code"]["Location"], timeout=30) as resp:
             archive = zipfile.ZipFile(io.BytesIO(resp.read()))
         source = archive.read("lambda_function.py").decode("utf-8")
-        check(f"Lambda {name} matches the saved code", fingerprint(source) == expected,
+        with open(os.path.join(BACKEND, source_file), encoding="utf-8") as saved:
+            expected = saved.read()
+        check(f"Lambda {name} matches the saved code", fingerprint(source) == fingerprint(expected),
               "the code in AWS is different")
     for name in ("SendDeleteNotification", "BackupDeletedOrder"):
         if name not in env:
@@ -225,6 +230,12 @@ def check_api(base, a, b, bucket):
     check("Notification status works", status == 200 and body.get("status") == "NOT_SUBSCRIBED",
           f"{status} {body}")
 
+    status, body = call("POST", f"{url}/translate", a["token"], {"target_language": "en"})
+    check("Translate order (Amazon Translate)", status == 200 and "cake" in body.get("translated_text", "").lower(),
+          f"{status} {body}")
+    status, _ = call("POST", f"{url}/translate", b["token"], {"target_language": "en"})
+    check("Another business cannot translate it", status == 403, str(status))
+
     status, body = call("DELETE", url, a["token"])
     check("Delete order", status == 200, f"{status} {body}")
     check("Deleted order is gone", call("GET", url, a["token"])[0] == 404)
@@ -242,6 +253,23 @@ def check_api(base, a, b, bucket):
           a["sub"] in text and "ישראל ישראלי" in text, "no file after 60 seconds")
     check("Notification Lambda ran for the delete", notification_logged(first["order_id"]),
           "no log line found")
+
+
+    check_report(base, a, 1, "Report with the deleted order")
+    check_report(base, b, 0, "Another business gets an empty report")
+
+
+def check_report(base, user, expected, name):
+    status, body = call("POST", f"{base}/reports/deleted-orders", user["token"])
+    ok = status == 200 and body.get("deleted_orders_count") == expected
+    detail = f"{status} {body.get('error') or body.get('deleted_orders_count')}"
+    if ok:
+        try:
+            with urllib.request.urlopen(body["download_url"], timeout=30) as resp:
+                ok = resp.read(4) == b"%PDF"
+        except urllib.error.URLError as err:
+            ok, detail = False, f"download failed: {err}"
+    check(name, ok, detail)
 
 
 def notification_logged(order_id):
@@ -270,10 +298,11 @@ def cleanup(users, subs, bucket):
             time.sleep(15)  # deleting also writes a backup, which is removed below
         if bucket:
             s3 = session.client("s3")
-            for obj in s3.list_objects_v2(Bucket=bucket, Prefix=f"backups/{sub}/").get("Contents", []):
-                s3.delete_object(Bucket=bucket, Key=obj["Key"])
+            for prefix in (f"backups/{sub}/", f"reports/{sub}/"):
+                for obj in s3.list_objects_v2(Bucket=bucket, Prefix=prefix).get("Contents", []):
+                    s3.delete_object(Bucket=bucket, Key=obj["Key"])
     users.cleanup()
-    print("... temporary users, orders and backup files removed")
+    print("... temporary users, orders and files removed")
 
 
 def main():

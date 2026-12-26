@@ -5,6 +5,10 @@
 
 Safe to run again: it creates what is missing and updates the Lambda code. It never deletes
 a resource. The same command sets up the main account and the backup account.
+
+    python3 deploy.py --triggers
+
+only switches the two delete triggers back on.
 """
 import hashlib
 import io
@@ -13,6 +17,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 
 import boto3
@@ -211,15 +216,35 @@ def ensure_functions(role, env_by_function, layer_arn):
 
 
 def ensure_triggers(stream_arn):
+    """Create the two delete triggers, or switch them back on if they are off."""
+    waiting = {}
     for name in ("SendDeleteNotification", "BackupDeletedOrder"):
         mappings = lam.list_event_source_mappings(FunctionName=name)["EventSourceMappings"]
-        if any(m["EventSourceArn"] == stream_arn for m in mappings):
+        mapping = next((m for m in mappings if m["EventSourceArn"] == stream_arn), None)
+        if not mapping:
+            mapping = lam.create_event_source_mapping(
+                FunctionName=name, EventSourceArn=stream_arn, StartingPosition="LATEST", BatchSize=10,
+                FilterCriteria={"Filters": [{"Pattern": json.dumps({"eventName": ["REMOVE"]})}]})
+            say(f"Trigger of {name}: created")
+        elif mapping["State"] in ("Disabled", "Disabling"):
+            wait_for_trigger(mapping["UUID"], "Disabled")
+            lam.update_event_source_mapping(UUID=mapping["UUID"], Enabled=True)
+            say(f"Trigger of {name}: was off, switched on")
+        else:
             say(f"Trigger of {name}: exists")
-            continue
-        lam.create_event_source_mapping(
-            FunctionName=name, EventSourceArn=stream_arn, StartingPosition="LATEST", BatchSize=10,
-            FilterCriteria={"Filters": [{"Pattern": json.dumps({"eventName": ["REMOVE"]})}]})
-        say(f"Trigger of {name}: created")
+        waiting[name] = mapping["UUID"]
+    for name, uuid in waiting.items():
+        state = wait_for_trigger(uuid, "Enabled")
+        say(f"Trigger of {name}: {state}")
+
+
+def wait_for_trigger(uuid, wanted):
+    for _ in range(40):
+        state = lam.get_event_source_mapping(UUID=uuid)["State"]
+        if state == wanted:
+            break
+        time.sleep(3)
+    return state
 
 
 def ensure_api(api, account, pool_arn, function_arns):
@@ -294,6 +319,9 @@ def add_cors(api_id, resource_id, allowed):
 def main():
     account = session.client("sts").get_caller_identity()["Account"]
     print("Account:", account)
+    if "--triggers" in sys.argv:  # quick fix for a new lab session
+        table = session.client("dynamodb").describe_table(TableName=TABLE)["Table"]
+        return ensure_triggers(table["LatestStreamArn"])
     if "--yes" not in sys.argv and input("Deploy to this account? Type yes: ").strip().lower() != "yes":
         return print("Stopped. Nothing was changed.")
     role = session.client("iam").get_role(RoleName="LabRole")["Role"]["Arn"]
