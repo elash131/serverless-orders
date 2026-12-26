@@ -1,0 +1,798 @@
+{
+  "info": {
+    "name": "Serverless Orders - API tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "1. Open the Variables tab, fill in email and password of a user of the site, and save.\n2. Optional: fill in email_b and password_b of a second user, for the tests between two businesses.\n3. Run the folder 'Tests'. It creates one order and deletes it.\n\nThe folder 'Run by hand' changes real settings or data, so send its requests one at a time.\nDo not share or export this collection with a password in it."
+  },
+  "item": [
+    {
+      "name": "Tests",
+      "item": [
+        {
+          "name": "1. Log in",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"login_body\", JSON.stringify({",
+                  "  AuthFlow: \"USER_PASSWORD_AUTH\",",
+                  "  ClientId: pm.variables.get(\"client_id\"),",
+                  "  AuthParameters: { USERNAME: pm.variables.get(\"email\"), PASSWORD: pm.variables.get(\"password\") },",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ok = pm.response.code === 200;",
+                  "pm.test(\"Login succeeded\", () => pm.expect(ok, pm.response.text()).to.be.true);",
+                  "if (ok) {",
+                  "  const token = pm.response.json().AuthenticationResult.IdToken;",
+                  "  const claims = JSON.parse(Buffer.from(token.split(\".\")[1], \"base64\").toString());",
+                  "  pm.collectionVariables.set(\"token\", token);",
+                  "  pm.collectionVariables.set(\"sub\", claims.sub);",
+                  "} else {",
+                  "  pm.execution.setNextRequest(null); // no token, so the other tests cannot run",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-amz-json-1.1"
+              },
+              {
+                "key": "X-Amz-Target",
+                "value": "AWSCognitoIdentityProviderService.InitiateAuth"
+              }
+            ],
+            "url": "{{cognito_url}}",
+            "description": "Section 1.1. Sends the email and password to Cognito and saves the token for all the other requests.",
+            "body": {
+              "mode": "raw",
+              "raw": "{{login_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. No token is refused (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Refused with 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api_url}}/orders",
+            "description": "Section 1.2. API Gateway stops the request before any of our code runs."
+          },
+          "response": []
+        },
+        {
+          "name": "3. Changed token is refused (401)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const parts = pm.variables.get(\"token\").split(\".\");",
+                  "const claims = JSON.parse(Buffer.from(parts[1], \"base64\").toString());",
+                  "claims.sub = \"00000000-0000-0000-0000-000000000000\";",
+                  "parts[1] = Buffer.from(JSON.stringify(claims)).toString(\"base64\").replace(/\\+/g, \"-\").replace(/\\//g, \"_\").replace(/=+$/, \"\");",
+                  "pm.variables.set(\"changed_token\", parts.join(\".\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Refused with 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{changed_token}}"
+              }
+            ],
+            "url": "{{api_url}}/orders",
+            "description": "Section 1.5. The script changes the sub inside the token. The signature no longer matches."
+          },
+          "response": []
+        },
+        {
+          "name": "4. Create an order (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Order created\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const order = pm.response.json().order;",
+                  "pm.collectionVariables.set(\"order_id\", order.order_id);",
+                  "pm.test(\"business_id comes from the token, not from the body\",",
+                  "  () => pm.expect(order.business_id).to.eql(pm.variables.get(\"sub\")));",
+                  "pm.test(\"The order has every field the assignment asks for\", () => pm.expect(order).to.include.keys(",
+                  "  \"order_id\", \"business_id\", \"business_email\", \"customer_name\", \"creation_date\",",
+                  "  \"product_description\", \"price\", \"last_modified_date\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api_url}}/orders",
+            "description": "Sections 1.3, 1.6 and 2.2.1. The body also has a false business_id, which the code ignores.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Postman test\",\n  \"product_description\": \"Chocolate cake\",\n  \"price\": 120.5,\n  \"currency\": \"ILS\",\n  \"business_id\": \"another-business\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "5. Order with missing fields is refused (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Refused with 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api_url}}/orders",
+            "description": "Section 2.2.1. Product description and price are missing.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Postman test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "6. Get one order (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Order found\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"It is the order we created\",",
+                  "  () => pm.expect(pm.response.json().order.order_id).to.eql(pm.variables.get(\"order_id\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              }
+            ],
+            "url": "{{api_url}}/orders/{{order_id}}",
+            "description": "Section 2.2.2. Only the order_id is needed."
+          },
+          "response": []
+        },
+        {
+          "name": "7. Update the order (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Order updated\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const order = pm.response.json().order;",
+                  "pm.test(\"The price changed\", () => pm.expect(order.price).to.eql(99));",
+                  "pm.test(\"The customer name did not change\", () => pm.expect(order.customer_name).to.eql(\"Postman test\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api_url}}/orders/{{order_id}}",
+            "description": "Section 2.2.4. Only the price is sent, so only the price and last_modified_date change.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 99\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "8. List my orders, newest first (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"List returned\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const orders = pm.response.json().orders;",
+                  "const dates = orders.map((o) => o.creation_date);",
+                  "pm.test(\"Every order belongs to my business\",",
+                  "  () => pm.expect(orders.every((o) => o.business_id === pm.variables.get(\"sub\"))).to.be.true);",
+                  "pm.test(\"Sorted by creation date\", () => pm.expect(dates).to.eql([...dates].sort().reverse()));",
+                  "pm.test(\"The new order is in the list\",",
+                  "  () => pm.expect(orders.map((o) => o.order_id)).to.include(pm.variables.get(\"order_id\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              }
+            ],
+            "url": "{{api_url}}/orders?sort=desc",
+            "description": "Section 2.2.3. Comes from the index (GSI), already sorted by creation date."
+          },
+          "response": []
+        },
+        {
+          "name": "9. Order that does not exist (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Not found\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              }
+            ],
+            "url": "{{api_url}}/orders/no-such-order",
+            "description": "Section 2.2.2."
+          },
+          "response": []
+        },
+        {
+          "name": "10. Log in as another business (optional)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"email_b\")) { pm.execution.skipRequest(); }",
+                  "pm.variables.set(\"login_body\", JSON.stringify({",
+                  "  AuthFlow: \"USER_PASSWORD_AUTH\",",
+                  "  ClientId: pm.variables.get(\"client_id\"),",
+                  "  AuthParameters: { USERNAME: pm.variables.get(\"email_b\"), PASSWORD: pm.variables.get(\"password_b\") },",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ok = pm.response.code === 200;",
+                  "pm.test(\"Login succeeded\", () => pm.expect(ok, pm.response.text()).to.be.true);",
+                  "if (ok) {",
+                  "  const token = pm.response.json().AuthenticationResult.IdToken;",
+                  "  const claims = JSON.parse(Buffer.from(token.split(\".\")[1], \"base64\").toString());",
+                  "  pm.collectionVariables.set(\"token_b\", token);",
+                  "  pm.collectionVariables.set(\"sub_b\", claims.sub);",
+                  "} else {",
+                  "  pm.execution.setNextRequest(null); // no token, so the other tests cannot run",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-amz-json-1.1"
+              },
+              {
+                "key": "X-Amz-Target",
+                "value": "AWSCognitoIdentityProviderService.InitiateAuth"
+              }
+            ],
+            "url": "{{cognito_url}}",
+            "description": "Runs only if email_b and password_b are filled in.",
+            "body": {
+              "mode": "raw",
+              "raw": "{{login_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "11. Another business cannot read it (403)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"token_b\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Refused with 403: the order belongs to another business\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token_b}}"
+              }
+            ],
+            "url": "{{api_url}}/orders/{{order_id}}",
+            "description": "Sections 1.4 and 1.6. A real order_id, but of another business."
+          },
+          "response": []
+        },
+        {
+          "name": "12. Another business cannot update it (403)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"token_b\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Refused with 403: the order belongs to another business\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token_b}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api_url}}/orders/{{order_id}}",
+            "description": "Sections 1.4 and 1.6.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "13. Another business cannot delete it (403)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"token_b\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Refused with 403: the order belongs to another business\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token_b}}"
+              }
+            ],
+            "url": "{{api_url}}/orders/{{order_id}}",
+            "description": "Sections 1.4 and 1.6."
+          },
+          "response": []
+        },
+        {
+          "name": "14. Notification status (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status returned\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"The status is a known one\",",
+                  "  () => pm.expect(pm.response.json().status).to.be.oneOf([\"SUBSCRIBED\", \"PENDING_CONFIRMATION\", \"NOT_SUBSCRIBED\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              }
+            ],
+            "url": "{{api_url}}/notifications/status",
+            "description": "Section 3."
+          },
+          "response": []
+        },
+        {
+          "name": "15. Delete the order (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Order deleted\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              }
+            ],
+            "url": "{{api_url}}/orders/{{order_id}}",
+            "description": "Section 2.2.5. Deletes only the order that test 4 created. The email and the backup follow in the background."
+          },
+          "response": []
+        },
+        {
+          "name": "16. The deleted order is gone (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Not found\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              }
+            ],
+            "url": "{{api_url}}/orders/{{order_id}}",
+            "description": "Section 2.2.5."
+          },
+          "response": []
+        },
+        {
+          "name": "17. Report of deleted orders (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Report created\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"There is a download link\",",
+                  "  () => pm.expect(pm.response.json().download_url).to.match(/^https:/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              }
+            ],
+            "url": "{{api_url}}/reports/deleted-orders",
+            "description": "Section 6. Open download_url in a browser to see the PDF. An order deleted a moment ago can take a little time to appear."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Run by hand",
+      "item": [
+        {
+          "name": "Subscribe to notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request accepted\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              }
+            ],
+            "url": "{{api_url}}/notifications/subscribe",
+            "description": "Section 3.1. If you are not subscribed yet, SNS sends an email to confirm."
+          },
+          "response": []
+        },
+        {
+          "name": "Unsubscribe from notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request accepted\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              }
+            ],
+            "url": "{{api_url}}/notifications/unsubscribe",
+            "description": "Section 3.2. Turns the notifications off. To get them again you must subscribe and confirm again."
+          },
+          "response": []
+        },
+        {
+          "name": "Import orders from CSV (202)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Orders were sent to the queue\", () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api_url}}/orders/import",
+            "description": "Section 7. Adds one order, which stays in the list until you delete it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"csv\": \"customer_name,product_description,price,currency\\nPostman import,Cookies,30,ILS\\n\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "email_b",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password_b",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "api_url",
+      "value": "https://cm8ao58jnk.execute-api.us-east-1.amazonaws.com/prod",
+      "type": "string"
+    },
+    {
+      "key": "cognito_url",
+      "value": "https://cognito-idp.us-east-1.amazonaws.com/",
+      "type": "string"
+    },
+    {
+      "key": "client_id",
+      "value": "7o4uhgitm3tv0l7jv6m5r6qd6h",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "sub",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token_b",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "sub_b",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "order_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

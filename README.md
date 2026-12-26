@@ -18,6 +18,9 @@ CSV file.
 | `architecture/` | The architecture diagram |
 | `deploy.py` | Sets up or updates the whole system in an AWS account, main or backup |
 | `scripts/check.py` | Tests the whole system on the real account and cleans up after itself |
+| `postman/` | API tests for Postman. Enter an email and password of a site user in the Variables tab, then run the folder "Tests" |
+| `demo/bakery-orders-120.csv` | 120 sample orders for trying the CSV import |
+| `defense/` | What we did and why, for each section of the assignment (Word, in Hebrew) |
 
 ## Deploy
 
