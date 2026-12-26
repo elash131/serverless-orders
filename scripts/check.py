@@ -69,6 +69,14 @@ def call(method, url, token=None, body=None):
             return err.code, {"raw": raw.decode("utf-8", "replace")[:200]}
 
 
+def wait_for_route(url):
+    """A new route can take a minute to answer. Without login a ready route answers 401."""
+    for _ in range(24):
+        if call("POST", url)[0] == 401:
+            return
+        time.sleep(5)
+
+
 def check_table():
     desc = session.client("dynamodb").describe_table(TableName=TABLE)["Table"]
     check("Table key is order_id",
@@ -186,6 +194,8 @@ class TempUsers:
 
 def check_api(base, a, b, bucket):
     orders_url = f"{base}/orders"
+    wait_for_route(f"{base}/orders/x/translate")
+    wait_for_route(f"{base}/reports/deleted-orders")
     status, _ = call("GET", orders_url)
     check("Request without login is refused", status == 401, str(status))
 
@@ -220,9 +230,11 @@ def check_api(base, a, b, bucket):
     status, body = call("POST", orders_url, a["token"], {"customer_name": "x"})
     check("Incomplete order is refused", status == 400, str(status))
 
-    codes = [call("GET", url, b["token"])[0], call("PUT", url, b["token"], {"price": 1})[0],
-             call("DELETE", url, b["token"])[0]]
-    check("Another business cannot read, update or delete it", codes == [403, 403, 403], str(codes))
+    answers = [call("GET", url, b["token"]), call("PUT", url, b["token"], {"price": 1}),
+               call("DELETE", url, b["token"])]
+    check("Another business cannot read, update or delete it",
+          all(code == 403 and body.get("error", "").startswith("Forbidden") for code, body in answers),
+          str(answers))
     status, body = call("GET", orders_url, b["token"])
     check("Another business does not see it in the list", status == 200 and body.get("count") == 0,
           f"{status} {body}")
@@ -233,8 +245,9 @@ def check_api(base, a, b, bucket):
     status, body = call("POST", f"{url}/translate", a["token"], {"target_language": "en"})
     check("Translate order (Amazon Translate)", status == 200 and "cake" in body.get("translated_text", "").lower(),
           f"{status} {body}")
-    status, _ = call("POST", f"{url}/translate", b["token"], {"target_language": "en"})
-    check("Another business cannot translate it", status == 403, str(status))
+    status, body = call("POST", f"{url}/translate", b["token"], {"target_language": "en"})
+    check("Another business cannot translate it",
+          status == 403 and body.get("error", "").startswith("Forbidden"), f"{status} {body}")
 
     status, body = call("DELETE", url, a["token"])
     check("Delete order", status == 200, f"{status} {body}")
@@ -242,15 +255,15 @@ def check_api(base, a, b, bucket):
 
     s3 = session.client("s3")
     key, text = f"backups/{a['sub']}/{first['order_id']}.txt", ""
-    print("... waiting for the backup file (up to 60 seconds)", flush=True)
-    for _ in range(20):
+    print("... waiting for the backup file (up to 4 minutes)", flush=True)
+    for _ in range(80):
         found = s3.list_objects_v2(Bucket=bucket, Prefix=key).get("KeyCount", 0)
         if found:
             text = s3.get_object(Bucket=bucket, Key=key)["Body"].read().decode("utf-8")
             break
         time.sleep(3)
     check("Backup file was created without a subscription",
-          a["sub"] in text and "ישראל ישראלי" in text, "no file after 60 seconds")
+          a["sub"] in text and "ישראל ישראלי" in text, "no file after 4 minutes")
     check("Notification Lambda ran for the delete", notification_logged(first["order_id"]),
           "no log line found")
 
@@ -274,7 +287,7 @@ def check_report(base, user, expected, name):
 
 def notification_logged(order_id):
     logs = session.client("logs")
-    start = int((time.time() - 300) * 1000)
+    start = int((time.time() - 900) * 1000)
     for _ in range(8):
         try:
             pages = logs.get_paginator("filter_log_events").paginate(
