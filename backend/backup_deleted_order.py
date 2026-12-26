@@ -12,6 +12,12 @@ def deserialize_image(image):
     return {k: deserializer.deserialize(v) for k, v in image.items()}
 
 
+def one_line(value):
+    """Keep every field on one line, so a line break in a description cannot start a new field."""
+    text = str(value if value is not None else "N/A")
+    return text.replace("\\", "\\\\").replace("\r", "").replace("\n", "\\n")
+
+
 def lambda_handler(event, context):
     for record in event.get("Records", []):
         if record.get("eventName") != "REMOVE":
@@ -34,12 +40,12 @@ def lambda_handler(event, context):
         backup_content = (
             f"order_id: {order_id}\n"
             f"business_id: {business_id}\n"
-            f"business_email: {order.get('business_email', 'N/A')}\n"
-            f"customer_name: {order.get('customer_name', 'N/A')}\n"
-            f"product_description: {order.get('product_description', 'N/A')}\n"
-            f"price: {order.get('price', 'N/A')}\n"
-            f"creation_date: {order.get('creation_date', 'N/A')}\n"
-            f"last_modified_date: {order.get('last_modified_date', 'N/A')}\n"
+            f"business_email: {one_line(order.get('business_email'))}\n"
+            f"customer_name: {one_line(order.get('customer_name'))}\n"
+            f"product_description: {one_line(order.get('product_description'))}\n"
+            f"price: {one_line(order.get('price'))}\n"
+            f"creation_date: {one_line(order.get('creation_date'))}\n"
+            f"last_modified_date: {one_line(order.get('last_modified_date'))}\n"
             f"deleted_at: {deleted_at}\n"
         )
 

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ניהול הזמנות</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>ניהול הזמנות</h1>
+    <div id="user-bar" hidden>
+      <span id="user-email" dir="ltr"></span>
+      <button id="logout" class="quiet">התנתקות</button>
+    </div>
+  </header>
+
+  <p id="message" role="status" hidden></p>
+
+  <main id="auth" hidden>
+    <form id="login-form" class="card">
+      <h2>התחברות</h2>
+      <label>דוא״ל <input name="email" type="email" dir="ltr" autocomplete="username" required></label>
+      <label>סיסמה <input name="password" type="password" dir="ltr" autocomplete="current-password" required></label>
+      <button>התחברות</button>
+      <button type="button" class="link" data-show="signup-form">עסק חדש? להרשמה</button>
+    </form>
+
+    <form id="signup-form" class="card" hidden>
+      <h2>הרשמה</h2>
+      <label>דוא״ל <input name="email" type="email" dir="ltr" autocomplete="username" required></label>
+      <label>סיסמה <input name="password" type="password" dir="ltr" autocomplete="new-password" minlength="8" required></label>
+      <p class="hint">לפחות 8 תווים, עם אות גדולה, אות קטנה, ספרה וסימן מיוחד.</p>
+      <button>הרשמה</button>
+      <button type="button" class="link" data-show="login-form">כבר רשומים? להתחברות</button>
+    </form>
+
+    <form id="confirm-form" class="card" hidden>
+      <h2>אימות הדוא״ל</h2>
+      <p>שלחנו קוד אימות אל <span id="confirm-email" dir="ltr"></span>.</p>
+      <label>קוד אימות <input name="code" inputmode="numeric" dir="ltr" autocomplete="one-time-code" required></label>
+      <button>אימות</button>
+      <button type="button" class="link" id="resend">שליחת קוד חדש</button>
+    </form>
+  </main>
+
+  <main id="app" hidden>
+    <section class="card">
+      <div class="bar">
+        <h2>ההזמנות שלי</h2>
+        <button id="new-order">הזמנה חדשה</button>
+      </div>
+      <div class="bar">
+        <form id="find-form">
+          <input name="order_id" dir="ltr" placeholder="order_id" aria-label="מזהה הזמנה" required>
+          <button class="quiet">חיפוש לפי מזהה</button>
+        </form>
+        <label class="inline">מיון
+          <select id="sort">
+            <option value="desc">מהחדשה לישנה</option>
+            <option value="asc">מהישנה לחדשה</option>
+          </select>
+        </label>
+      </div>
+      <p id="empty" hidden>עוד אין הזמנות. אפשר ליצור את הראשונה בכפתור ״הזמנה חדשה״.</p>
+      <div class="scroll">
+        <table id="orders" hidden>
+          <thead><tr><th>לקוח</th><th>מוצר</th><th>מחיר</th><th>נוצרה</th><th>פעולות</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="columns">
+      <section class="card">
+        <h2>התראות על מחיקה</h2>
+        <p id="notify-status">בודק...</p>
+        <button id="subscribe" hidden>הרשמה להתראות</button>
+        <button id="unsubscribe" class="quiet" hidden>ביטול ההרשמה</button>
+        <button id="notify-refresh" class="link">רענון המצב</button>
+      </section>
+      <section class="card">
+        <h2>דוח הזמנות שנמחקו</h2>
+        <p>קובץ PDF עם ההזמנות שנמחקו בחודש האחרון.</p>
+        <button id="report">הפקת דוח</button>
+        <a id="report-link" target="_blank" rel="noopener" hidden>הורדת הדוח</a>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="order-dialog">
+    <form id="order-form">
+      <h2 id="order-title"></h2>
+      <label>שם הלקוח <input name="customer_name" required></label>
+      <label>תיאור המוצר <textarea name="product_description" rows="3" required></textarea></label>
+      <label>מחיר <input name="price" type="number" min="0" step="0.01" dir="ltr" required></label>
+      <div class="bar">
+        <button>שמירה</button>
+        <button type="button" class="quiet" data-close>ביטול</button>
+      </div>
+      <p class="error" role="alert"></p>
+    </form>
+  </dialog>
+
+  <dialog id="view-dialog">
+    <h2>פרטי הזמנה</h2>
+    <dl id="view-fields"></dl>
+    <div class="translate">
+      <label class="inline">תרגום התיאור ל
+        <select id="language">
+          <option value="en">אנגלית</option>
+          <option value="he">עברית</option>
+          <option value="ar">ערבית</option>
+          <option value="ru">רוסית</option>
+          <option value="fr">צרפתית</option>
+          <option value="es">ספרדית</option>
+        </select>
+      </label>
+      <button id="translate">תרגום</button>
+      <p id="translation" dir="auto" aria-live="polite"></p>
+    </div>
+    <button class="quiet" data-close>סגירה</button>
+  </dialog>
+
+  <dialog id="delete-dialog">
+    <h2>למחוק את ההזמנה?</h2>
+    <p id="delete-text"></p>
+    <div class="bar">
+      <button id="delete-confirm" class="danger">מחיקה</button>
+      <button class="quiet" data-close>ביטול</button>
+    </div>
+    <p class="error" role="alert"></p>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
