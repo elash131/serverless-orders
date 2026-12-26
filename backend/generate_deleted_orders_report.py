@@ -125,6 +125,8 @@ def build_pdf_bytes(business_email, deleted_orders, generated_at):
         row("Order ID", order.get("order_id", "-"), bold=True, fill=True)
         for field, label in FIELDS:
             value = order.get(field) or "-"
+            if field == "price":
+                value += f" {order.get('currency', 'ILS')}"  # older backups have no currency
             row(label, format_date(value) if field in DATE_FIELDS else value)
         pdf.ln(4)
 

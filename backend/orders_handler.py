@@ -10,6 +10,7 @@ from botocore.exceptions import ClientError
 dynamodb = boto3.resource("dynamodb")
 table = dynamodb.Table("orders")
 GSI_NAME = "business_id-creation_date-index"
+CURRENCIES = ("ILS", "USD", "EUR")  # the first one is the default
 
 CORS_HEADERS = {
     "Content-Type": "application/json",
@@ -55,6 +56,11 @@ def parse_price(raw_price):
         return None
 
 
+def parse_currency(raw_currency):
+    currency = str(raw_currency).strip().upper()
+    return currency if currency in CURRENCIES else None
+
+
 def create_order(event, business_id, business_email):
     try:
         body = json.loads(event.get("body") or "{}")
@@ -73,6 +79,10 @@ def create_order(event, business_id, business_email):
             },
         )
 
+    currency = parse_currency(body.get("currency", CURRENCIES[0]))
+    if currency is None:
+        return build_response(400, {"error": "currency must be ILS, USD, or EUR"})
+
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     order_id = str(uuid.uuid4())
 
@@ -84,6 +94,7 @@ def create_order(event, business_id, business_email):
         "customer_name": customer_name,
         "product_description": product_description,
         "price": price,
+        "currency": currency,
         "creation_date": now_iso,
         "last_modified_date": now_iso,
     }
@@ -111,7 +122,7 @@ def list_orders(event, business_id):
             break
         query_kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
 
-    return build_response(200, {"orders": items, "count": len(items)})
+    return build_response(200, {"orders": items, "count": len(items), "currencies": CURRENCIES})
 
 
 def get_order(order_id, business_id):
@@ -159,11 +170,18 @@ def update_order(event, order_id, business_id):
         update_parts.append("price = :p")
         expr_values[":p"] = price
 
+    if "currency" in body:
+        currency = parse_currency(body.get("currency"))
+        if currency is None:
+            return build_response(400, {"error": "currency must be ILS, USD, or EUR"})
+        update_parts.append("currency = :c")
+        expr_values[":c"] = currency
+
     if not update_parts:
         return build_response(
             400,
             {
-                "error": "Provide at least one field to update: customer_name, product_description, or price."
+                "error": "Provide at least one field to update: customer_name, product_description, price, or currency."
             },
         )
 

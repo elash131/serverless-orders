@@ -13,6 +13,7 @@ IMPORT_QUEUE_URL = os.environ["IMPORT_QUEUE_URL"]
 MAX_ROWS = 200
 
 FIELDS = ("customer_name", "product_description", "price")
+CURRENCIES = ("ILS", "USD", "EUR")  # an optional column; the first one is the default
 
 CORS_HEADERS = {
     "Content-Type": "application/json",
@@ -48,13 +49,17 @@ def parse_csv(text):
             for number, row in rows[1:]], None
 
 
+def currency_of(row):
+    return (row.get("currency") or CURRENCIES[0]).upper()
+
+
 def valid_order(row):
     try:
         price = Decimal(row.get("price", ""))
     except InvalidOperation:
         return False
     return bool(row.get("customer_name") and row.get("product_description")
-                and price.is_finite() and price >= 0)
+                and price.is_finite() and price >= 0 and currency_of(row) in CURRENCIES)
 
 
 def lambda_handler(event, context):
@@ -85,6 +90,7 @@ def lambda_handler(event, context):
             "business_id": business_id,
             "business_email": business_email,
             **{field: row[field] for field in FIELDS},
+            "currency": currency_of(row),
             "creation_date": now_iso,
             "last_modified_date": now_iso,
         }

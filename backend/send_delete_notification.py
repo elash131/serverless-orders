@@ -36,7 +36,7 @@ def lambda_handler(event, context):
             f"Order ID: {order_id}\n"
             f"Customer Name: {order.get('customer_name', 'N/A')}\n"
             f"Product Description: {order.get('product_description', 'N/A')}\n"
-            f"Price: {order.get('price', 'N/A')}\n"
+            f"Price: {order.get('price', 'N/A')} {order.get('currency', 'ILS')}\n"
             f"Created At: {order.get('creation_date', 'N/A')}\n"
             f"Last Modified: {order.get('last_modified_date', 'N/A')}\n"
             f"Business Email: {order.get('business_email', 'N/A')}\n"

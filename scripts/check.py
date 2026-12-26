@@ -209,7 +209,7 @@ def check_api(base, a, b, bucket):
     status, _ = call("GET", orders_url)
     check("Request without login is refused", status == 401, str(status))
 
-    payload = {"customer_name": HEBREW_NAME, "product_description": "Chocolate cake", "price": 120.5,
+    payload = {"customer_name": HEBREW_NAME, "product_description": "Chocolate cake", "price": 120.5, "currency": "USD",
                "business_id": b["sub"], "business_email": b["email"]}
     status, body = call("POST", orders_url, a["token"], payload)
     first = body.get("order", {})
@@ -225,6 +225,7 @@ def check_api(base, a, b, bucket):
     status, body = call("GET", url, a["token"])
     check("Get one order", status == 200 and body.get("order", {}).get("customer_name") == HEBREW_NAME,
           f"{status} {body}")
+    check("Order keeps its currency", body.get("order", {}).get("currency") == "USD", str(body))
     listed = []
     for _ in range(5):  # the index is updated a moment after the write
         status, body = call("GET", orders_url, a["token"])
@@ -239,6 +240,8 @@ def check_api(base, a, b, bucket):
           and updated.get("last_modified_date", "") > first["last_modified_date"], f"{status} {body}")
     status, body = call("POST", orders_url, a["token"], {"customer_name": "x"})
     check("Incomplete order is refused", status == 400, str(status))
+    status, body = call("PUT", url, a["token"], {"currency": "XXX"})
+    check("Unknown currency is refused", status == 400, str(status))
 
     answers = [call("GET", url, b["token"]), call("PUT", url, b["token"], {"price": 1}),
                call("DELETE", url, b["token"])]
@@ -266,7 +269,7 @@ def check_api(base, a, b, bucket):
             break
         time.sleep(3)
     check("Backup file was created without a subscription",
-          a["sub"] in text and HEBREW_NAME in text, "no file after 4 minutes")
+          a["sub"] in text and HEBREW_NAME in text and "currency: USD" in text, "no file after 4 minutes")
     check("Notification Lambda ran for the delete", notification_logged(first["order_id"]),
           "no log line found")
 
@@ -277,7 +280,7 @@ def check_api(base, a, b, bucket):
 
 
 def check_import(base, a, b):
-    text = "customer_name,product_description,price\nDana,\"Cake, large\",50\nYossi,Cookies,abc\nRon,Bread,12.5\n"
+    text = "customer_name,product_description,price,currency\nDana,\"Cake, large\",50,EUR\nYossi,Cookies,abc,\nRon,Bread,12.5,\n"
     status, body = call("POST", f"{base}/orders/import", a["token"], {"csv": text})
     ids = set(body.get("order_ids", []))
     check("Import a file (SQS)", status == 202 and len(ids) == 2, f"{status} {body}")
@@ -290,7 +293,8 @@ def check_import(base, a, b):
             break
         time.sleep(3)
     check("Imported orders were saved from the queue",
-          sorted(o["product_description"] for o in saved) == ["Bread", "Cake, large"], f"{len(saved)} saved")
+          sorted((o["product_description"], o["currency"]) for o in saved)
+          == [("Bread", "ILS"), ("Cake, large", "EUR")], f"{len(saved)} saved")
     check("Another business does not see the imported orders",
           call("GET", f"{base}/orders", b["token"])[1].get("count") == 0)
 

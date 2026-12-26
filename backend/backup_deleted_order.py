@@ -44,6 +44,7 @@ def lambda_handler(event, context):
             f"customer_name: {one_line(order.get('customer_name'))}\n"
             f"product_description: {one_line(order.get('product_description'))}\n"
             f"price: {one_line(order.get('price'))}\n"
+            f"currency: {order.get('currency', 'ILS')}\n"
             f"creation_date: {one_line(order.get('creation_date'))}\n"
             f"last_modified_date: {one_line(order.get('last_modified_date'))}\n"
             f"deleted_at: {deleted_at}\n"

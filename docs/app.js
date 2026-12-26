@@ -168,7 +168,8 @@ function render(signedOutScreen = "intro") {
 }
 
 const formatDate = (iso) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-const formatPrice = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Orders from before the currency was added are in shekels
+const formatPrice = ({ price, currency = "ILS" }) => Number(price).toLocaleString("en-US", { style: "currency", currency });
 
 function cell(text, className) {
   const td = document.createElement("td");
@@ -187,7 +188,10 @@ function actionButton(label, className, onClick) {
 }
 
 async function loadOrders() {
-  const { orders } = await api("GET", `/orders?sort=${$("sort").value}`);
+  const { orders, currencies } = await api("GET", `/orders?sort=${$("sort").value}`);
+  // The choice appears only when the server saves it
+  $("currency-field").hidden = $("currency-help").hidden = !currencies;
+  $("order-form").elements.currency.disabled = !currencies;
   const rows = orders.map((order) => {
     const tr = document.createElement("tr");
     const actions = cell("", "actions");
@@ -197,7 +201,7 @@ async function loadOrders() {
       actionButton("Delete", "link danger", () => openDelete(order)),
     );
     tr.append(cell(order.customer_name, "text"), cell(order.product_description, "text"),
-      cell(formatPrice(order.price), "number"), cell(formatDate(order.creation_date), "date"), actions);
+      cell(formatPrice(order), "number"), cell(formatDate(order.creation_date), "date"), actions);
     return tr;
   });
   $("orders").tBodies[0].replaceChildren(...rows);
@@ -216,6 +220,7 @@ function openOrderForm(order) {
   clearFieldErrors(form);
   if (order) {
     for (const name of ["customer_name", "product_description", "price"]) form.elements[name].value = order[name];
+    form.elements.currency.value = order.currency || "ILS";
   }
   $("order-dialog").showModal();
 }
@@ -224,7 +229,7 @@ async function openView(id) {
   const { order } = await api("GET", orderPath(id));
   const fields = [
     ["Order ID", order.order_id], ["Customer", order.customer_name], ["Product", order.product_description],
-    ["Price", formatPrice(order.price)], ["Created", formatDate(order.creation_date)],
+    ["Price", formatPrice(order)], ["Created", formatDate(order.creation_date)],
     ["Last modified", formatDate(order.last_modified_date)], ["Business email", order.business_email],
   ];
   $("view-fields").replaceChildren(...fields.flatMap(([label, value]) => {
@@ -399,7 +404,7 @@ onSubmit("import-form", async ({ file }, form) => {
   form.reset();
   showFileName();
   const { order_ids: ids, rejected_lines: rejected, not_queued: notQueued } = result;
-  let note = rejected.length ? ` Lines skipped because of missing details or a wrong price: ${rejected.join(", ")}.` : "";
+  let note = rejected.length ? ` Lines skipped because of missing details or a wrong price or currency: ${rejected.join(", ")}.` : "";
   if (notQueued) note += ` ${notQueued} orders were not sent. Try them again.`;
   // The queue is processed in the background, so follow the list until every order is in it
   let saved = 0;
@@ -414,7 +419,7 @@ onSubmit("import-form", async ({ file }, form) => {
 });
 
 $("import-sample").href = URL.createObjectURL(new Blob(
-  ["\ufeffcustomer_name,product_description,price\r\nDana Levi,Chocolate cake,120\r\nYossi Cohen,\"Fruit platter, large\",85.5\r\n"],
+  ["\ufeffcustomer_name,product_description,price,currency\r\nDana Levi,Chocolate cake,120,ILS\r\nYossi Cohen,\"Fruit platter, large\",85.5,ILS\r\n"],
   { type: "text/csv" },
 ));
 

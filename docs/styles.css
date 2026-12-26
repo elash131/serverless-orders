@@ -98,7 +98,7 @@ aside p { max-width: 34em; margin-bottom: 16px; overflow-wrap: anywhere; }
 /* Fields and buttons */
 label { display: block; margin-bottom: 20px; font-weight: 700; }
 input, textarea, select { min-height: 48px; padding: 10px 14px; border: 1px solid var(--field); border-radius: 0; background: #fff; color: var(--ink); font: inherit; font-weight: 400; }
-#auth input, dialog input, dialog textarea { display: block; width: 100%; margin-top: 6px; }
+#auth input, dialog input, dialog textarea, dialog select { display: block; width: 100%; margin-top: 6px; }
 button { min-height: 48px; padding: 10px 24px; border: 0; border-radius: 0; background: var(--petrol); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 button:hover { background: var(--petrol-dark); }
 button.accent { background: var(--yellow); color: var(--ink); }
@@ -140,6 +140,7 @@ td.actions button:last-child { margin-right: 0; }
 dialog { width: min(540px, 94vw); padding: 36px 40px; border: 0; border-top: 10px solid var(--yellow); color: inherit; }
 dialog::backdrop { background: rgb(7 42 51 / .75); }
 dialog h2 { margin-bottom: 24px; font-size: 32px; }
+.price-row { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 16px; }
 .buttons { display: flex; gap: 10px; margin-top: 28px; }
 dl { display: grid; grid-template-columns: auto minmax(0, 1fr); margin: 0 0 28px; }
 dt, dd { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--line); }
