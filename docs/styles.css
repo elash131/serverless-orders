@@ -64,12 +64,12 @@ footer a:not(.brand) { color: #fff; }
 #auth .field-error { color: #ffd2a8; }
 
 /* Orders screen */
-.banner { display: grid; grid-template-columns: minmax(0, 1fr) 29%; height: 330px; background: var(--petrol); color: #fff; }
+.banner { display: grid; grid-template-columns: minmax(0, 1fr) 29%; min-height: 330px; background: var(--petrol); color: #fff; }
 .banner div { display: grid; grid-template-columns: auto 1fr; gap: 0 28px; align-content: end; align-items: center; padding: 96px 40px 36px var(--side); }
 .banner h1 { grid-column: 1 / -1; margin-bottom: 16px; font-size: clamp(42px, 5vw, 68px); }
 .banner p { grid-area: 2 / 2; font-size: 19px; }
 .banner button { grid-area: 2 / 1; }
-.banner img { object-position: 62% 52%; }
+.banner img { height: 0; min-height: 100%; object-position: 62% 52%; }
 #app { display: grid; grid-template-columns: minmax(0, 1fr) 29%; }
 .banner { grid-column: 1 / -1; }
 .orders { padding: 36px 32px 64px var(--side); }
@@ -167,7 +167,7 @@ dd { overflow-wrap: anywhere; text-align: left; white-space: pre-line; }
   .start { grid-template-columns: minmax(0, 1fr); }
   .start div { padding: 56px var(--side); }
   .start ol { padding: 24px var(--side); }
-  .banner { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .banner { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .banner img { display: none; }
   .banner div { padding: 104px var(--side) 28px; }
   aside section { padding: 32px var(--side); }
