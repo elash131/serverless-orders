@@ -72,11 +72,16 @@ def call(method, url, token=None, body=None):
 
 
 def wait_for_route(url):
-    """A new route can take a minute to answer. Without login a ready route answers 401."""
-    for _ in range(24):
-        if call("POST", url)[0] == 401:
+    """A new route reaches the API Gateway servers one by one, so wait for 10 good answers in a row.
+
+    Without login a ready route answers 401.
+    """
+    streak = 0
+    for _ in range(90):
+        streak = streak + 1 if call("POST", url)[0] == 401 else 0
+        if streak == 10:
             return
-        time.sleep(5)
+        time.sleep(2)
 
 
 def check_table():
