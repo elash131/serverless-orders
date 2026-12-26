@@ -28,10 +28,15 @@ const API_ERRORS = {
   404: "Order not found.",
 };
 
+let messageTimer;
+
 function showMessage(text, bad = false) {
+  clearTimeout(messageTimer);
   $("message").textContent = text;
   $("message").classList.toggle("bad", bad);
   $("message").hidden = !text;
+  // Errors stay until the next action
+  if (text && !bad) messageTimer = setTimeout(() => { $("message").hidden = true; }, 8000);
 }
 
 async function busy(button, task, errorBox) {
@@ -146,6 +151,7 @@ function showAuthForm(id) {
 function render() {
   $("auth").hidden = Boolean(session);
   $("app").hidden = !session;
+  document.body.classList.toggle("signed-in", Boolean(session));
   $("user-bar").hidden = !session;
   $("report-link").hidden = true;
   $("import-status").textContent = "";
@@ -183,10 +189,10 @@ async function loadOrders() {
     actions.append(
       actionButton("Details", "quiet", (b) => busy(b, () => openView(order.order_id))),
       actionButton("Edit", "quiet", () => openOrderForm(order)),
-      actionButton("Delete", "danger", () => openDelete(order)),
+      actionButton("Delete", "quiet danger", () => openDelete(order)),
     );
     tr.append(cell(order.customer_name, "text"), cell(order.product_description, "text"),
-      cell(formatPrice(order.price)), cell(formatDate(order.creation_date)), actions);
+      cell(formatPrice(order.price), "number"), cell(formatDate(order.creation_date), "date"), actions);
     return tr;
   });
   $("orders").tBodies[0].replaceChildren(...rows);

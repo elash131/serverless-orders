@@ -4,11 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Order Management</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <header>
-    <h1>Order Management</h1>
+    <h1><img src="logo.svg" alt="" width="32" height="32">Order Management</h1>
     <div id="user-bar" hidden>
       <span id="user-email"></span>
       <button id="logout" class="quiet">Log out</button>
@@ -18,6 +22,31 @@
   <p id="message" role="status" hidden></p>
 
   <main id="auth" hidden>
+    <div class="welcome">
+      <p class="lead">All your orders in one place</p>
+      <p>Add orders one by one or from a file, get an email when one is deleted, and keep a report of the last 30 days.</p>
+      <svg class="art" viewBox="0 0 560 330" aria-hidden="true">
+        <circle cx="400" cy="150" r="150" fill="#3563e8"/>
+        <path d="M0 290h560v40H0z" fill="#143a9e"/>
+        <path d="M70 290h440l40 14H110z" fill="#0f2f85"/>
+        <path d="M60 150h190v140H60z" fill="#e3ab6f"/><path d="M200 150h50v140h-50z" fill="#cb8f52"/>
+        <path d="M130 150h36v140h-36z" fill="#ff6b4a"/><path d="M60 150h190v8H60z" fill="#f2c794"/>
+        <path d="M78 238h40v34H78z" fill="#fff"/><path d="M84 246h28v4H84zm0 9h20v4H84z" fill="#143a9e"/>
+        <path d="M96 78h118v72H96z" fill="#f2c794"/><path d="M182 78h32v72h-32z" fill="#dba468"/>
+        <path d="M143 78h22v72h-22z" fill="#fff"/>
+        <path d="M250 206h110v84H250z" fill="#ff8a6e"/><path d="M328 206h32v84h-32z" fill="#e8583a"/>
+        <path d="M294 206h20v84h-20z" fill="#ffd9cf"/>
+        <g transform="rotate(5 430 170)">
+          <path d="M362 52h146v232H362z" fill="#0f2f85" opacity=".35"/>
+          <path d="M352 42h146v232l-12-9-12 9-12-9-12 9-12-9-12 9-12-9-13 9-12-9-12 9-12-9-13 9z" fill="#fff"/>
+          <path d="M370 64h66v10h-66z" fill="#143a9e"/>
+          <path d="M370 96h70v7h-70zm0 24h54v7h-54zm0 24h78v7h-78zm0 24h46v7h-46z" fill="#c9d5f5"/>
+          <path d="M462 96h20v7h-20zm0 24h20v7h-20zm0 24h20v7h-20zm0 24h20v7h-20z" fill="#8ea6e6"/>
+          <path d="M370 192h112v3H370z" fill="#143a9e"/><path d="M370 208h40v11h-40z" fill="#143a9e"/><path d="M446 208h36v11h-36z" fill="#ff6b4a"/>
+        </g>
+      </svg>
+    </div>
+    <div class="forms">
     <form id="login-form" class="card">
       <h2>Log in</h2>
       <label>Email <input name="email" type="email" autocomplete="username" required></label>
@@ -42,6 +71,7 @@
       <button>Verify</button>
       <button type="button" class="link" id="resend">Send a new code</button>
     </form>
+    </div>
   </main>
 
   <main id="app" hidden>
@@ -65,7 +95,7 @@
       <p id="empty" hidden>No orders yet. Select “New order” to create the first one.</p>
       <div class="scroll">
         <table id="orders" hidden>
-          <thead><tr><th>Customer</th><th>Product</th><th>Price</th><th>Created</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Customer</th><th>Product</th><th class="number">Price</th><th>Created</th><th>Actions</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -128,7 +158,7 @@
     <p class="error" role="alert"></p>
   </dialog>
 
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=2"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
