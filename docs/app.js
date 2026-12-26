@@ -151,10 +151,10 @@ function showAuthForm(id) {
 function render() {
   $("auth").hidden = Boolean(session);
   $("app").hidden = !session;
-  document.body.classList.toggle("signed-in", Boolean(session));
   $("user-bar").hidden = !session;
   $("report-link").hidden = true;
   $("import-status").textContent = "";
+  $("count").textContent = "";
   $("orders").tBodies[0].replaceChildren();
   if (!session) return showAuthForm("login-form");
   $("user-email").textContent = session.email;
@@ -163,7 +163,7 @@ function render() {
 }
 
 const formatDate = (iso) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-const formatPrice = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const formatPrice = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function cell(text, className) {
   const td = document.createElement("td");
@@ -187,15 +187,16 @@ async function loadOrders() {
     const tr = document.createElement("tr");
     const actions = cell("", "actions");
     actions.append(
-      actionButton("Details", "quiet", (b) => busy(b, () => openView(order.order_id))),
-      actionButton("Edit", "quiet", () => openOrderForm(order)),
-      actionButton("Delete", "quiet danger", () => openDelete(order)),
+      actionButton("Details", "link", (b) => busy(b, () => openView(order.order_id))),
+      actionButton("Edit", "link", () => openOrderForm(order)),
+      actionButton("Delete", "link danger", () => openDelete(order)),
     );
     tr.append(cell(order.customer_name, "text"), cell(order.product_description, "text"),
       cell(formatPrice(order.price), "number"), cell(formatDate(order.creation_date), "date"), actions);
     return tr;
   });
   $("orders").tBodies[0].replaceChildren(...rows);
+  $("count").textContent = rows.length === 1 ? "1 order" : `${rows.length} orders`;
   $("orders").hidden = rows.length === 0;
   $("empty").hidden = rows.length > 0;
   return orders.map((order) => order.order_id);
@@ -207,6 +208,7 @@ function openOrderForm(order) {
   $("order-title").textContent = order ? "Edit order" : "New order";
   form.reset();
   form.querySelector(".error").textContent = "";
+  clearFieldErrors(form);
   if (order) {
     for (const name of ["customer_name", "product_description", "price"]) form.elements[name].value = order[name];
   }
@@ -244,6 +246,7 @@ function showNotificationStatus(status) {
     PENDING_CONFIRMATION: "We sent a confirmation email. Select “Confirm subscription” in it, then “Refresh status” here.",
     NOT_SUBSCRIBED: "Notifications are off.",
   }[status];
+  $("notify-status").classList.toggle("on", status === "SUBSCRIBED");
   $("subscribe").hidden = status === "SUBSCRIBED";
   $("subscribe").textContent = status === "PENDING_CONFIRMATION" ? "Resend confirmation email" : "Subscribe";
   $("unsubscribe").hidden = status !== "SUBSCRIBED";
@@ -255,10 +258,34 @@ async function loadNotifications() {
 
 /* ---------- events ---------- */
 
+function clearFieldErrors(form) {
+  form.querySelectorAll(".field-error").forEach((e) => e.remove());
+}
+
+// The browser shows its own messages in the browser's language, so the page shows them itself
+function checkFields(form) {
+  clearFieldErrors(form);
+  const wrong = [...form.elements].filter((field) => !field.validity.valid);
+  for (const field of wrong) {
+    const { valueMissing, typeMismatch, tooShort } = field.validity;
+    const note = document.createElement("span");
+    note.className = "field-error";
+    if (valueMissing) note.textContent = field.type === "file" ? "Choose a file first." : "Fill in this field.";
+    else if (typeMismatch) note.textContent = "Enter a valid email address.";
+    else if (tooShort) note.textContent = `Use at least ${field.minLength} characters.`;
+    else note.textContent = "Enter a price of 0 or more, with up to 2 decimal places.";
+    field.parentElement.append(note);
+  }
+  if (wrong.length) wrong[0].focus();
+  return wrong.length === 0;
+}
+
 function onSubmit(formId, handler, errorBox) {
+  $(formId).noValidate = true;
   $(formId).addEventListener("submit", (event) => {
     event.preventDefault();
     const form = event.target;
+    if (!checkFields(form)) return;
     busy(event.submitter || form.querySelector("button"),
       () => handler(Object.fromEntries(new FormData(form)), form), errorBox);
   });
@@ -345,6 +372,13 @@ async function readCsv(file) {
   }
 }
 
+function showFileName() {
+  const [file] = $("import-file").files;
+  $("file-name").textContent = file ? file.name : "No file chosen";
+}
+
+$("import-file").addEventListener("change", showFileName);
+
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 onSubmit("import-form", async ({ file }, form) => {
@@ -358,6 +392,7 @@ onSubmit("import-form", async ({ file }, form) => {
     throw err;
   }
   form.reset();
+  showFileName();
   const { order_ids: ids, rejected_lines: rejected, not_queued: notQueued } = result;
   let note = rejected.length ? ` Lines skipped because of missing details or a wrong price: ${rejected.join(", ")}.` : "";
   if (notQueued) note += ` ${notQueued} orders were not sent. Try them again.`;
@@ -392,6 +427,7 @@ onClick("report", async () => {
 
 document.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => {
   showMessage("");
+  clearFieldErrors(b.form);
   showAuthForm(b.dataset.show);
 }));
 document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
